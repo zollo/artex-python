@@ -189,6 +189,15 @@ artex-cli --url http://127.0.0.1:8787 init --setup-token <token>
 Exit codes: 0 success, 1 the server returned an error, 2 bad usage, 3 the server could not
 be reached.
 
+## Examples
+
+Runnable scripts are in [`examples/`](examples):
+
+- [`export_findings.py`](examples/export_findings.py): export findings with the library
+- [`export_findings_raw.py`](examples/export_findings_raw.py): the same with only the
+  standard library, without this package
+- [`export_findings.sh`](examples/export_findings.sh): the same with `artex-cli`
+
 ## Security notes
 
 - The session token is a bearer credential. Use `https://` for any panel that is not on
