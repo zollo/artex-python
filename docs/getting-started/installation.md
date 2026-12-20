@@ -44,6 +44,12 @@ uv tool install git+https://github.com/zollo/artex-python
 ```
 +++
 
+## Run in a container
+
+No Python on the machine? The repository has a `Dockerfile` for the command line tool.
+
+[!ref](container.md)
+
 ## Check the install
 
 ```bash
