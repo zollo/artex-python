@@ -44,7 +44,12 @@ def test_release_config_updates_every_file_that_holds_the_version():
     for path in extra:
         assert "x-release-please-version" in (ROOT / path).read_text()
     # Every type the check accepts has a changelog section, and the reverse.
-    assert {s["type"] for s in package["changelog-sections"]} == set(checker.TYPES)
+    sections = {s["type"]: s for s in package["changelog-sections"]}
+    assert set(sections) == set(checker.TYPES)
+    # release-please opens a release for any commit in a visible section, so a
+    # type is visible exactly when the check says it moves the version.
+    for kind, bump in checker.TYPES.items():
+        assert sections[kind].get("hidden", False) == (bump is None), kind
 
 
 @pytest.mark.parametrize(
@@ -100,6 +105,21 @@ def test_rejects(message, fragment):
 )
 def test_bump(message, bump):
     assert checker.bump_of(message) == bump
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Merge add an export", 'Revert "feat: add an export"', "fixup! feat: add an export"],
+)
+def test_strict_rejects_generated_titles(title):
+    assert checker.check(title) == []
+    assert checker.check(title, strict=True)
+    assert checker.main(["--strict", "--message", title]) == 1
+
+
+def test_strict_accepts_conventional_titles():
+    assert checker.check("revert: add an export", strict=True) == []
+    assert checker.main(["--strict", "--message", "chore(main): release 0.2.0"]) == 0
 
 
 def test_command_line(tmp_path, capsys):

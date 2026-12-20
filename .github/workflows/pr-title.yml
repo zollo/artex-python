@@ -25,4 +25,4 @@ jobs:
       - name: Check the title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: python scripts/check_commit_message.py --message "$PR_TITLE"
+        run: python scripts/check_commit_message.py --strict --message "$PR_TITLE"

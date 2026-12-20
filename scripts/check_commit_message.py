@@ -5,6 +5,7 @@ version number and to write the changelog, so a title it cannot read is a
 change that is left out of both. See https://www.conventionalcommits.org.
 
     python scripts/check_commit_message.py --message "feat(cli): add --json"
+    python scripts/check_commit_message.py --strict --message "$PR_TITLE"
     python scripts/check_commit_message.py --file .git/COMMIT_EDITMSG
     python scripts/check_commit_message.py --range origin/main..HEAD
 """
@@ -41,7 +42,8 @@ _TITLE = re.compile(
     r"(?P<breaking>!)?"
     r": (?P<subject>\S.*)$"
 )
-# Titles that git or GitHub write themselves.
+# Titles that git or GitHub write themselves. They are fine on a branch, but not
+# as a pull request title, which becomes the commit title on main.
 _GENERATED = re.compile(r'^(Merge |Revert "|fixup! |squash! |amend! )')
 _BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE: \S", re.MULTILINE)
 
@@ -54,12 +56,16 @@ def title_of(message: str) -> str:
     return ""
 
 
-def check(message: str) -> list[str]:
-    """Return the problems with ``message``. An empty list means it is fine."""
+def check(message: str, *, strict: bool = False) -> list[str]:
+    """Return the problems with ``message``. An empty list means it is fine.
+
+    ``strict`` also rejects the titles git and GitHub generate (merges, reverts,
+    fixups). Use it for a title that will land on main.
+    """
     title = title_of(message)
     if not title:
         return ["the message is empty"]
-    if _GENERATED.match(title):
+    if not strict and _GENERATED.match(title):
         return []
     match = _TITLE.match(title)
     if match is None:
@@ -105,6 +111,11 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--message", help="the message or pull request title to check")
     source.add_argument("--file", type=Path, help="a file holding the message (for a commit-msg hook)")
     source.add_argument("--range", dest="rev_range", help="check every commit in a git revision range")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="also reject generated titles (Merge, Revert \"...\", fixup!); for pull request titles",
+    )
     args = parser.parse_args(argv)
 
     if args.message is not None:
@@ -116,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
 
     failed = False
     for message in messages:
-        problems = check(message)
+        problems = check(message, strict=args.strict)
         if problems:
             failed = True
             print(f"not a conventional commit: {title_of(message)!r}", file=sys.stderr)

@@ -25,7 +25,7 @@ stop at the end. The whole title is at most 100 characters.
 | `fix` | A bug fix | Patch | Yes |
 | `perf` | A change that only makes something faster | Patch | Yes |
 | `revert` | Undoing an earlier commit | Patch | Yes |
-| `docs` | Documentation only | None | Yes |
+| `docs` | Documentation only | None | No |
 | `refactor` | A code change with no change in behaviour | None | No |
 | `test` | Tests only | None | No |
 | `build` | Packaging, the container image, dependencies | None | No |
@@ -58,7 +58,8 @@ minor version, so 0.4.2 becomes 0.5.0.
 
 Pull requests are squash-merged, and the pull request title becomes the commit title on
 `main`. So the title of the pull request is the one that counts. The **PR title** check
-fails when it is not a conventional commit. The commits inside the pull request can be
+fails when it is not a conventional commit. That includes the title GitHub writes for a
+revert: rename `Revert "..."` to `revert: ...`. The commits inside the pull request can be
 anything.
 
 To check your own commits as you make them, turn on the hook once per clone:
