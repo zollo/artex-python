@@ -28,16 +28,49 @@ pytest
 
 ### Container
 
-A `Dockerfile` builds a small image that runs `artex-cli`. The Container workflow publishes
-it to `ghcr.io/zollo/artex-python`.
+`artex-cli` is published as a container image, `ghcr.io/zollo/artex-python`, for
+`linux/amd64` and `linux/arm64`. It is public, so no registry login is needed.
 
 ```bash
-docker build -t artex-cli .
-docker run --rm -e ARTEX_URL -e ARTEX_TOKEN artex-cli tasks list -o table
+docker pull ghcr.io/zollo/artex-python:latest
+docker run --rm -e ARTEX_URL -e ARTEX_TOKEN ghcr.io/zollo/artex-python:latest tasks list -o table
 ```
 
-See the [container page](https://zollo.github.io/artex-python/getting-started/container/)
-for saved logins, file mounts and reaching a server on your own machine.
+Tags: `latest` is the current `main`, `X.Y.Z` and `X.Y` are releases (from the first release
+on), and `sha-<commit>` is one commit. To build it yourself, run `docker build -t artex-cli .`
+
+The entry point is `artex-cli`, so everything after the image name goes to the tool. It runs
+as an unprivileged user (uid 10001) in `/work`, and `login` saves the session to
+`/config/config.json`.
+
+Pass the server address and credentials with `-e`, an env file, or a saved login in a volume:
+
+```bash
+# An env file: ARTEX_URL=... and ARTEX_TOKEN=..., one per line, no quotes
+docker run --rm --env-file artex.env ghcr.io/zollo/artex-python:latest tasks list
+
+# Log in once, keep the session in a volume
+docker volume create artex-config
+docker run --rm -it -v artex-config:/config ghcr.io/zollo/artex-python:latest --url https://artex.example login
+docker run --rm     -v artex-config:/config ghcr.io/zollo/artex-python:latest tasks list
+```
+
+Export findings into a directory on the host. `--user` makes the file belong to you:
+
+```bash
+mkdir -p exports
+docker run --rm --env-file artex.env --user "$(id -u):$(id -g)" -v "$PWD/exports:/work" \
+  ghcr.io/zollo/artex-python:latest \
+  api GET /exploration/findings/export -p format=csv -p scope=all --output-file findings.csv
+```
+
+Inside a container `127.0.0.1` is the container itself. To reach a server on your own
+machine, add `--network host` on Linux, or set `ARTEX_URL=http://host.docker.internal:8787`
+with Docker Desktop.
+
+The [container page](https://zollo.github.io/artex-python/getting-started/container/) covers
+tags, credentials, file ownership, a private CA, and examples for cron, Compose and GitHub
+Actions.
 
 ## Library
 
