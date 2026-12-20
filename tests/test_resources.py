@@ -292,3 +292,14 @@ def test_every_spec_is_consistent(spec, client):
     if not spec.parent:
         assert isinstance(client.collection(spec.name), Collection)
         assert hasattr(client, spec.name.replace("-", "_"))
+
+
+def test_generated_resource_table_is_current():
+    """docs/reference/resource-table.md is written from SPECS; it must not drift."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "gen_resource_docs.py"
+    result = subprocess.run([sys.executable, str(script), "--check"], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr

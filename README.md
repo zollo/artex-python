@@ -10,6 +10,8 @@ serves under `/api`.
   profiles and traffic rules
 - `artex-cli`, a command line tool generated from the same resource table as the library
 
+Full documentation: <https://zollo.github.io/artex-python/>
+
 ## Install
 
 ```bash
@@ -193,6 +195,19 @@ be reached.
   localhost.
 - Redirects are refused, so the token is never replayed to another address.
 - ARTEX runs offensive tooling. Only point tasks at systems you are authorised to test.
+
+## Documentation
+
+The documentation site is built with [Retype](https://retype.com) from the pages under
+`docs/` and published to GitHub Pages by `.github/workflows/docs.yml`. To preview it:
+
+```bash
+npm install --global retypeapp
+retype start
+```
+
+`docs/reference/resource-table.md` is generated. After changing `resources.SPECS`, run
+`python scripts/gen_resource_docs.py`.
 
 ## Licence
 
