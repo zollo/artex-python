@@ -193,3 +193,7 @@ be reached.
   localhost.
 - Redirects are refused, so the token is never replayed to another address.
 - ARTEX runs offensive tooling. Only point tasks at systems you are authorised to test.
+
+## Licence
+
+AGPL-3.0, the same licence as ARTEX. See [LICENSE](LICENSE).

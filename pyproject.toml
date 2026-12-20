@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Python client and command line tool for the ARTEX penetration testing platform API"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 keywords = ["artex", "pentest", "security", "api-client"]
 classifiers = [
     "Development Status :: 4 - Beta",
