@@ -1,0 +1,6 @@
+#!/bin/sh
+# Rejects a commit whose message is not a conventional commit.
+# Enable once per clone with: git config core.hooksPath .githooks
+root=$(git rev-parse --show-toplevel)
+if command -v python3 >/dev/null 2>&1; then py=python3; else py=python; fi
+exec "$py" "$root/scripts/check_commit_message.py" --file "$1"
