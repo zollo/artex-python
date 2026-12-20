@@ -6,3 +6,6 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+.retype/
+_site/
+retype.manifest

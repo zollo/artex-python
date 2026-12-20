@@ -1,0 +1,27 @@
+# Retype project file. Docs: https://retype.com/configuration/project/
+input: docs
+output: .retype
+url: zollo.github.io/artex-python
+
+branding:
+  title: artex-client
+  label: v0.1.0
+
+meta:
+  title: " | artex-client"
+
+links:
+  - text: GitHub
+    link: https://github.com/zollo/artex-python
+    icon: mark-github
+  - text: ARTEX
+    link: https://github.com/BaaRai/artex
+    icon: link-external
+
+edit:
+  repo: https://github.com/zollo/artex-python
+  base: docs
+  branch: main
+
+footer:
+  copyright: "artex-client is licensed under AGPL-3.0."
