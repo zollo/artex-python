@@ -1,0 +1,199 @@
+# artex-client
+
+A Python client and command line tool for [ARTEX](https://github.com/BaaRai/artex), the
+self-hosted penetration testing platform. It talks to the JSON API that the ARTEX panel
+serves under `/api`.
+
+- Python 3.12, 3.13 and 3.14
+- No dependencies outside the standard library
+- Create, read, update and delete for 25 resources, from tasks and findings to LLM
+  profiles and traffic rules
+- `artex-cli`, a command line tool generated from the same resource table as the library
+
+## Install
+
+```bash
+pip install git+https://github.com/zollo/artex-python
+```
+
+For development:
+
+```bash
+git clone https://github.com/zollo/artex-python && cd artex-python
+pip install -e ".[dev]"
+pytest
+```
+
+## Library
+
+```python
+from artex_client import ArtexClient, NotFoundError
+
+client = ArtexClient("http://127.0.0.1:8787")
+client.login("ARTEX", "your-password")  # keeps the session token on the client
+
+# Create
+company = client.companies.create(name="Acme", scope=[{"kind": "domain", "value": "acme.example"}])
+task = client.tasks.create(
+    name="Acme web",
+    description="External test of the Acme shop",
+    goal="Assess shop.acme.example for authentication bypass. Success is a reproducible "
+    "request that reaches an authenticated page without valid credentials.",
+    company_ids=[company["id"]],
+)
+
+# Read
+for t in client.tasks.list():
+    print(t["id"], t["name"], t["status"])
+task = client.tasks.get(task["id"])
+
+# Update
+client.tasks.update(task["id"], name="Acme web (week 2)", pinned=True)
+client.tasks.pause(task["id"])
+
+# Delete
+client.tasks.delete(task["id"], delete_findings=True)
+
+try:
+    client.tasks.get(task["id"])
+except NotFoundError as err:
+    print(err.status, err.message)  # 404 task not found
+```
+
+`ArtexClient.from_env()` reads `ARTEX_URL` and `ARTEX_TOKEN`. Pass `verify=False` or
+`verify="/path/to/ca.pem"` for a panel behind a private certificate.
+
+### Resources
+
+Every resource has the same five methods. Where the API has no route for one, the method
+raises `UnsupportedOperationError`.
+
+| Method | What it does |
+| --- | --- |
+| `list(**filters)` | List entries. Keyword arguments become query parameters. |
+| `get(id)` | Fetch one entry. |
+| `create(data=None, **fields)` | Create an entry from a mapping, keyword fields or both. |
+| `update(id, data=None, **fields)` | Change the given fields. |
+| `delete(id, **options)` | Delete an entry. |
+| `action(name, id=None, **fields)` | Run another operation, such as `control` on a task. |
+
+| Attribute | CLI name | Supports |
+| --- | --- | --- |
+| `client.tasks` | `tasks` | list, get, create, update, delete |
+| `client.tasks.goals(task_id)` | `task-goals` | list, get, create, update, delete |
+| `client.tasks.constraints(task_id)` | `task-constraints` | list, get, create, update, delete |
+| `client.tasks.scope(task_id)` | `task-scope` | list, get, create, delete |
+| `client.tasks.credentials(task_id)` | `task-credentials` | list, get, create, delete |
+| `client.tasks.intercept_rules(task_id)` | `task-intercept-rules` | list, get, create, update, delete |
+| `client.task_categories` | `task-categories` | list, get, create, update, delete |
+| `client.task_templates` | `task-templates` | list, get, create, update, delete |
+| `client.task_archives` | `task-archives` | list, get, delete, restore |
+| `client.assets` | `assets` | list, create, delete (in batches) |
+| `client.companies` | `companies` | list, get, create, update (scope), delete |
+| `client.findings` | `findings` | list, get, update, delete, export |
+| `client.conversations` | `conversations` | list, get, create, update, delete |
+| `client.agents` | `agents` | list, get, create, update, delete |
+| `client.agents.triggers(agent_key)` | `agent-triggers` | list, get, create, update, delete |
+| `client.llm_profiles` | `llm-profiles` | list, get, create, update, delete |
+| `client.mcp_servers` | `mcp-servers` | list, get, create, update, delete |
+| `client.skills` | `skills` | list, get, create, update, delete, plus files |
+| `client.custom_tools` | `custom-tools` | list, get, create, update, delete |
+| `client.notify_channels` | `notify-channels` | list, get, create, update, delete |
+| `client.proxy_pool` | `proxy-pool` | list, get, create, update, delete |
+| `client.intercept_rules` | `intercept-rules` | list, get, create, update, delete |
+| `client.asset_intercept_rules` | `asset-intercept-rules` | list, get, create, update, delete |
+| `client.traffic_hooks` | `traffic-hooks` | list, get, create, update, delete |
+| `client.rewrite_rules` | `rewrite-rules` | list, get, create, update, delete |
+
+Also: `client.settings.get()` and `.update(...)`, and `client.workspace` for files
+(`list`, `read`, `write`, `mkdir`, `upload`, `download`, `delete`).
+
+Findings have no `create`: ARTEX agents record them, and the API lets you review, edit and
+delete them. Assets have no single-entry `get` or `update`.
+
+### How updates behave
+
+The ARTEX API updates resources in three different ways, and `update` hides the difference:
+
+- **Partial** (`PATCH`): only the fields you pass are sent. Tasks, findings and most others.
+- **Replace** (`PUT`): the server replaces the whole entry. Intercept rules, traffic hooks,
+  rewrite rules and custom tools.
+- **Save** (`POST` with the id): LLM profiles and MCP servers.
+
+For the last two, `update` first reads the current entry and merges your fields into it, so
+`client.intercept_rules.update(3, enabled=False)` changes one field and keeps the rest.
+Secrets are safe through this round trip: the server masks them in listings and keeps the
+stored value when it receives the mask back. Pass `merge=False` to send exactly what you give.
+
+### Anything else
+
+The API has about 340 routes. Those without a method of their own are one call away:
+
+```python
+client.request("GET", "/exploration/graph", params={"task": 3})
+client.post("/traffic/replay", {"id": "..."})
+```
+
+### Errors
+
+All errors derive from `ArtexError`. A non-2xx answer raises `APIError` or a subclass
+(`BadRequestError`, `AuthenticationError`, `ForbiddenError`, `NotFoundError`, `ConflictError`,
+`RateLimitError`, `ServerError`) with `status`, `message` and `body`. A server that cannot be
+reached raises `ArtexConnectionError`.
+
+Two server habits to know about:
+
+- `assets.create` answers 200 even when it rejects an entry. Check `errors` in the result.
+- `tasks.scope(id).create` returns the new row with `id` 0. Read the real id from `list()`.
+
+## Command line
+
+```bash
+artex-cli --url http://127.0.0.1:8787 login          # prompts for the password
+artex-cli status
+artex-cli resources -o table                         # every resource and what it supports
+
+artex-cli tasks list -o table
+artex-cli tasks get 3
+artex-cli tasks create -d @task.json -s name="Acme web"
+artex-cli tasks update 3 -s pinned=true
+artex-cli tasks action control 3 -s action=pause
+artex-cli tasks delete 3 -s delete_findings=true
+
+artex-cli task-goals create --task 3 -s text="Check the password reset flow"
+artex-cli intercept-rules update 12 -s enabled=false
+artex-cli findings list -p task=3 -p severity=high
+artex-cli api GET /exploration/findings/export -p format=csv -p scope=all --output-file findings.csv
+```
+
+- `-d/--data` takes inline JSON, `@file`, or `-` for standard input.
+- `-s/--set key=value` sets one field. The value is read as JSON when it parses (`true`,
+  `5`, `[1,2]`) and as text otherwise.
+- `-p/--param key=value` adds a query parameter.
+- `delete` asks for confirmation. Pass `-y` in scripts.
+- `python -m artex_client` runs the same tool.
+
+`login` saves the server address and session token to `~/.config/artex/config.json`,
+readable by you only. The saved token is sent only to the server that issued it. The
+environment variables `ARTEX_URL`, `ARTEX_TOKEN`, `ARTEX_PASSWORD` and `ARTEX_CONFIG`
+override the file, and `--password-stdin` reads the password from a pipe.
+
+On a fresh server, set the first password with the setup token it prints at startup:
+
+```bash
+artex-cli --url http://127.0.0.1:8787 init --setup-token <token>
+```
+
+Exit codes: 0 success, 1 the server returned an error, 2 bad usage, 3 the server could not
+be reached.
+
+## Security notes
+
+- The session token is a bearer credential. Use `https://` for any panel that is not on
+  localhost.
+- Redirects are refused, so the token is never replayed to another address.
+- ARTEX runs offensive tooling. Only point tasks at systems you are authorised to test.
+
+## Licence
+
+AGPL-3.0, the same licence as ARTEX. See [LICENSE](LICENSE).
