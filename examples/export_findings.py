@@ -26,7 +26,7 @@ def export_findings(
     format: str = "json",
     *,
     ids: list[int] | None = None,
-    out: Path = Path("."),
+    out: str | Path = ".",
     **filters: object,
 ) -> Path:
     """Export findings and return the path of the file that was written.
@@ -34,6 +34,9 @@ def export_findings(
     With ``ids`` only those findings are exported. Otherwise ``filters``
     (``task``, ``severity`` ...) narrow the export, and with neither it holds
     every finding.
+
+    ``out`` is a file, or a directory to put the server's file name in. A path
+    that ends in a slash is a directory and is created when it does not exist.
     """
     filters = {key: value for key, value in filters.items() if value is not None}
     if ids:
@@ -43,7 +46,9 @@ def export_findings(
     else:
         response = client.findings.export(format, "all")
 
-    if out.is_dir():
+    is_directory = str(out).endswith(("/", os.sep)) or Path(out).is_dir()
+    out = Path(out)
+    if is_directory:
         # Keep only the last part of the server's name, so it cannot point outside ``out``.
         name = Path(response.filename or f"findings.{EXTENSIONS[format]}").name
         out = out / name
@@ -59,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--company", help="only findings of this company")
     parser.add_argument("--severity", help="only findings of this severity")
     parser.add_argument("--ids", nargs="+", type=int, metavar="ID", help="only these findings")
-    parser.add_argument("--out", type=Path, default=Path("."), help="file or directory to write to")
+    parser.add_argument("--out", default=".", help="file to write, or directory (end it with /)")
     args = parser.parse_args(argv)
 
     try:

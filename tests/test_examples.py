@@ -76,3 +76,19 @@ def test_raw_example(env, tmp_path, monkeypatch):
     assert raw.main(["csv", str(out), "task=3"]) == 0
     assert env.last.query == {"format": ["csv"], "scope": ["filtered"], "task": ["3"]}
     assert raw.main(["csv"]) == 2
+
+
+def test_library_example_creates_a_new_output_directory(env, tmp_path):
+    env.add("GET", EXPORT, {"findings": []})
+    target = tmp_path / "reports" / "today"
+    assert load("export_findings").main(["--out", f"{target}/"]) == 0
+    assert (target / "findings.json").is_file()
+
+
+def test_examples_ask_for_credentials(env, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("ARTEX_TOKEN")
+    assert load("export_findings").main(["--out", str(tmp_path / "f.json")]) == 2
+    assert "ARTEX_PASSWORD" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="ARTEX_PASSWORD"):
+        load("export_findings_raw").main(["csv", str(tmp_path / "f.csv")])
+    assert env.requests == []

@@ -51,10 +51,10 @@ def login() -> str:
     token = os.environ.get("ARTEX_TOKEN")
     if token:
         return token
-    credentials = {
-        "username": os.environ.get("ARTEX_USERNAME", "ARTEX"),
-        "password": os.environ["ARTEX_PASSWORD"],
-    }
+    password = os.environ.get("ARTEX_PASSWORD")
+    if not password:
+        raise SystemExit("set ARTEX_TOKEN, or ARTEX_PASSWORD to log in")
+    credentials = {"username": os.environ.get("ARTEX_USERNAME", "ARTEX"), "password": password}
     return json.loads(call("POST", "/auth/login", body=credentials))["token"]
 
 
