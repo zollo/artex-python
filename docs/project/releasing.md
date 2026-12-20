@@ -87,6 +87,10 @@ python scripts/check_commit_message.py --range origin/main..HEAD
    the built wheel and source archive, and publishes the container image as
    `ghcr.io/zollo/artex-python:X.Y.Z` and `:X.Y`.
 
+The package and the container image always share one version number. The image is tagged
+and labelled with the version read from `pyproject.toml`, and the Container workflow fails
+when the tag it was started for is not `v` plus that version.
+
 Merging the release pull request also updates the version shown on this site.
 
 ## Where the version lives

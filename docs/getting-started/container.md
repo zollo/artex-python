@@ -53,6 +53,12 @@ docker build --build-arg PYTHON_VERSION=3.12 -t artex-cli .
 | `<major>.<minor>` | `:0.2` | The newest patch release of that minor version. | With each patch release. |
 | `sha-<commit>` | `:sha-0142c0e` | One commit on `main`. | Never. |
 
+The version of the image is the version of the package inside it. A release publishes the
+package and the image together under one number: release `0.2.0` is the tag `v0.2.0`, the
+package `artex-client 0.2.0` and the image `:0.2.0`. The publishing workflow reads the
+number from the package and refuses a tag that does not match it. The image also carries
+the number in its `org.opencontainers.image.version` label.
+
 A release is made by merging the release pull request, see
 [Versions and releases](../project/releasing.md). The version tags appear with the first
 release. Until then, use `latest` or a `sha-` tag. The
@@ -72,11 +78,18 @@ docker inspect --format '{{index .RepoDigests 0}}' ghcr.io/zollo/artex-python:la
 # ghcr.io/zollo/artex-python@sha256:...   use this name in place of a tag
 ```
 
-`artex-cli --version` prints the package version inside any image:
+To see which version an image holds:
 
 ```bash
 docker run --rm artex-cli --version
+# artex-cli 0.2.0
+
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' ghcr.io/zollo/artex-python:latest
+# 0.2.0
 ```
+
+`latest` and `sha-` images are built from `main`, so they hold the last released version
+number plus the changes made since.
 
 ## What the image sets up
 
@@ -470,7 +483,7 @@ the password, run the command with `-it` by hand, or use `--password-stdin`.
 | What you see | Cause | What to do |
 | --- | --- | --- |
 | `cannot reach the server: ... Connection refused` with `127.0.0.1` | The address points at the container itself. | See [A server on your own machine](#a-server-on-your-own-machine). |
-| `PermissionError: [Errno 13] Permission denied` when writing a file | uid `10001` cannot write into the mounted directory. | Add `--user "$(id -u):$(id -g)"`, see [Who owns the files](#who-owns-the-files). |
+| `cannot write findings.csv: Permission denied` | uid `10001` cannot write into the mounted directory. | Add `--user "$(id -u):$(id -g)"`, see [Who owns the files](#who-owns-the-files). |
 | `error 401: unauthorized` although you logged in | No volume on `/config`, so the session was lost with the container. Or `ARTEX_URL` differs from the address you logged in to: the saved token is sent only to its own server. | Mount the volume on every run, and use the same address. |
 | `cannot read task.json: No such file or directory`, or the same for `--ca-bundle` | The file is on the host and was not mounted. | Mount its directory on `/work`. |
 | `CERTIFICATE_VERIFY_FAILED` | The server uses a private certificate authority. | See [A private certificate authority](#a-private-certificate-authority). |

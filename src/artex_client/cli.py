@@ -190,7 +190,12 @@ def make_client(args: argparse.Namespace, config: dict[str, Any]) -> ArtexClient
         verify = False
     elif args.ca_bundle:
         verify = args.ca_bundle
-    return ArtexClient(url, token=token, timeout=args.timeout, verify=verify)
+    try:
+        return ArtexClient(url, token=token, timeout=args.timeout, verify=verify)
+    except OSError as exc:
+        if not args.ca_bundle:
+            raise
+        raise UsageError(f"cannot read {args.ca_bundle}: {exc.strerror or exc}") from exc
 
 
 def read_password(args: argparse.Namespace, prompt: str = "Password: ") -> str:
@@ -268,7 +273,10 @@ def cmd_api(client: ArtexClient, args: argparse.Namespace) -> Any:
         raw=True,
     )
     if args.output_file:
-        Path(args.output_file).write_bytes(response.content)
+        try:
+            Path(args.output_file).write_bytes(response.content)
+        except OSError as exc:
+            raise UsageError(f"cannot write {args.output_file}: {exc.strerror or exc}") from exc
         print(f"Wrote {len(response.content)} bytes to {args.output_file}", file=sys.stderr)
         return None
     return client._decode(response)

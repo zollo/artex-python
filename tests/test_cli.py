@@ -221,3 +221,17 @@ def test_exit_codes(fake, capsys):
 )
 def test_parse_value(text, value):
     assert cli.parse_value(text) == value
+
+
+def test_output_file_that_cannot_be_written_is_a_clean_error(fake, capsys, tmp_path):
+    fake.add("GET", "/exploration/findings/export", b"a,b\n")
+    target = tmp_path / "missing" / "out.csv"
+    assert run(fake, "api", "GET", "/exploration/findings/export", "--output-file", str(target)) == 2
+    err = capsys.readouterr().err
+    assert err == f"artex-cli: cannot write {target}: No such file or directory\n"
+
+
+def test_ca_bundle_that_cannot_be_read_is_a_clean_error(fake, capsys, tmp_path):
+    bundle = tmp_path / "nope.pem"
+    assert run(fake, "--ca-bundle", str(bundle), "tasks", "list") == 2
+    assert capsys.readouterr().err == f"artex-cli: cannot read {bundle}: No such file or directory\n"
