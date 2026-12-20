@@ -26,6 +26,19 @@ pip install -e ".[dev]"
 pytest
 ```
 
+### Container
+
+A `Dockerfile` builds a small image that runs `artex-cli`. The Container workflow publishes
+it to `ghcr.io/zollo/artex-python`.
+
+```bash
+docker build -t artex-cli .
+docker run --rm -e ARTEX_URL -e ARTEX_TOKEN artex-cli tasks list -o table
+```
+
+See the [container page](https://zollo.github.io/artex-python/getting-started/container/)
+for saved logins, file mounts and reaching a server on your own machine.
+
 ## Library
 
 ```python
