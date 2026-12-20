@@ -92,3 +92,14 @@ def test_examples_ask_for_credentials(env, tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit, match="ARTEX_PASSWORD"):
         load("export_findings_raw").main(["csv", str(tmp_path / "f.csv")])
     assert env.requests == []
+
+
+def test_raw_example_accepts_an_api_suffix_and_reports_an_unreachable_server(env, tmp_path, monkeypatch):
+    env.add("GET", EXPORT, b"x")
+    monkeypatch.setenv("ARTEX_URL", env.url + "/api/")
+    assert load("export_findings_raw").main(["csv", str(tmp_path / "f.csv")]) == 0
+    assert env.last.path == "/api" + EXPORT
+
+    monkeypatch.setenv("ARTEX_URL", "http://127.0.0.1:1")
+    with pytest.raises(SystemExit, match="cannot reach"):
+        load("export_findings_raw").main(["csv", str(tmp_path / "f.csv")])

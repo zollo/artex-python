@@ -24,7 +24,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE_URL = os.environ.get("ARTEX_URL", "http://127.0.0.1:8787").rstrip("/")
+# The panel's address. A trailing "/" or "/api" is accepted, as the library accepts it.
+BASE_URL = os.environ.get("ARTEX_URL", "http://127.0.0.1:8787").rstrip("/").removesuffix("/api")
 
 
 def call(method: str, path: str, *, token: str | None = None, body: dict | None = None) -> bytes:
@@ -42,8 +43,8 @@ def call(method: str, path: str, *, token: str | None = None, body: dict | None 
             return response.read()
     except urllib.error.HTTPError as err:
         raise SystemExit(f"{method} {path}: {err.code} {err.read().decode(errors='replace')}") from err
-    except urllib.error.URLError as err:
-        raise SystemExit(f"cannot reach {BASE_URL}: {err.reason}") from err
+    except OSError as err:  # URLError, and a timeout while the body is being read
+        raise SystemExit(f"cannot reach {BASE_URL}: {getattr(err, 'reason', err)}") from err
 
 
 def login() -> str:
