@@ -87,6 +87,8 @@ client.findings.export("csv", "filtered", task=3, severity="high")
 `export` returns the raw [`Response`](../library/requests.md#raw-responses): `content` is
 the file's bytes and `filename` is the name the server suggests.
 
+[!ref text="Exporting findings: command line, library and plain Python examples"](../guides/exporting-findings.md)
+
 ## Delete
 
 ```python

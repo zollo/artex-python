@@ -33,6 +33,7 @@ need no network and no real server. CI runs both commands on Python 3.12, 3.13 a
 | `src/artex_client/cli.py` | `artex-cli`, generated from `SPECS` |
 | `src/artex_client/errors.py` | The exception classes |
 | `tests/` | Tests for the client, the resources and the command line |
+| `examples/` | Runnable scripts, covered by `tests/test_examples.py` |
 | `docs/` | This site |
 | `scripts/gen_resource_docs.py` | Writes the resource table page from `SPECS` |
 
