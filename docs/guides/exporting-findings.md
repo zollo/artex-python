@@ -88,6 +88,30 @@ reached, so `set -e` stops the job. See
 [`examples/export_findings.sh`](https://github.com/zollo/artex-python/blob/main/examples/export_findings.sh)
 for a script that writes every format.
 
+### In a container
+
+The [container image](../getting-started/container.md) runs the same commands with no
+Python on the machine. Mount the directory the file should land in on `/work`, and run as
+yourself so the file belongs to you:
+
+```bash
+mkdir -p exports
+
+docker run --rm -e ARTEX_URL -e ARTEX_TOKEN --user "$(id -u):$(id -g)" -v "$PWD/exports:/work" \
+  ghcr.io/zollo/artex-python:latest \
+  api GET /exploration/findings/export -p format=csv -p scope=all \
+  --output-file "findings-$(date +%F).csv"
+```
+
+Or skip the mount and let the shell write the file:
+
+```bash
+docker run --rm -e ARTEX_URL -e ARTEX_TOKEN ghcr.io/zollo/artex-python:latest \
+  api GET /exploration/findings/export -p format=csv -p scope=all > findings.csv
+```
+
+The container page has more: [a nightly job, Compose and GitHub Actions](../getting-started/container.md#examples).
+
 ## Python, with the library
 
 `client.findings.export(format="json", scope="all", *, ids=None, **filters)` returns the

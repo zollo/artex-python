@@ -36,6 +36,21 @@ def test_version_is_the_same_everywhere():
     assert f"label: v{version} # x-release-please-version" in (ROOT / "retype.yml").read_text()
 
 
+def test_container_image_takes_its_version_from_the_package():
+    script = ROOT / "scripts" / "package_version.py"
+    spec = importlib.util.spec_from_file_location("package_version", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.package_version() == artex_client.__version__
+
+    workflow = (ROOT / ".github" / "workflows" / "container.yml").read_text()
+    # The release tags and the version label come from the package, never from the git tag alone.
+    assert "type=semver" not in workflow
+    assert "value=${{ steps.version.outputs.version }}" in workflow
+    assert "org.opencontainers.image.version=${{ steps.version.outputs.version }}" in workflow
+    assert '"$GITHUB_REF_NAME" != "v$version"' in workflow
+
+
 def test_release_config_updates_every_file_that_holds_the_version():
     config = json.loads((ROOT / "release-please-config.json").read_text())
     package = config["packages"]["."]
