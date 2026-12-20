@@ -1,0 +1,28 @@
+name: PR title
+
+# Pull requests are squash-merged, and the pull request title becomes the commit
+# title on main. The release workflow reads that title to choose the next version
+# and to write the changelog, so it has to be a conventional commit.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python scripts/check_commit_message.py --strict --message "$PR_TITLE"

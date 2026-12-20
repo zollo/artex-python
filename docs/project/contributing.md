@@ -36,6 +36,7 @@ need no network and no real server. CI runs both commands on Python 3.12, 3.13 a
 | `examples/` | Runnable scripts, covered by `tests/test_examples.py` |
 | `docs/` | This site |
 | `scripts/gen_resource_docs.py` | Writes the resource table page from `SPECS` |
+| `scripts/check_commit_message.py` | Checks that a commit message is a conventional commit |
 
 ## Ground rules
 
@@ -83,6 +84,13 @@ The command line picks the new resource up by itself.
 Add an `Action` to the resource's `actions` mapping. It is then available through
 `collection.action(name, ...)` and `artex-cli <resource> action <name>`. Add a method on the
 resource class when the action deserves a clearer name.
+
+## Commit messages and releases
+
+Pull request titles are [conventional commits](https://www.conventionalcommits.org), such as
+`feat(cli): add a --json flag` or `fix: retry on a dropped connection`. A check on the pull
+request enforces it, because the version number and the changelog are worked out from those
+titles. See [Versions and releases](releasing.md).
 
 ## Documentation
 

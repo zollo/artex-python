@@ -231,6 +231,15 @@ retype start
 `docs/reference/resource-table.md` is generated. After changing `resources.SPECS`, run
 `python scripts/gen_resource_docs.py`.
 
+## Versions and releases
+
+Versions follow [Semantic Versioning](https://semver.org) and are worked out from the commit
+history, so pull request titles are [conventional commits](https://www.conventionalcommits.org):
+`feat: ...` raises the minor version, `fix: ...` the patch version, and `feat!: ...` marks a
+breaking change. A workflow keeps a release pull request open with the next version and the
+changelog. Merging it tags the release, publishes it on GitHub and publishes the container
+image. See [CHANGELOG.md](CHANGELOG.md) and `docs/project/releasing.md`.
+
 ## Licence
 
 AGPL-3.0, the same licence as ARTEX. See [LICENSE](LICENSE).
