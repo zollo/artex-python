@@ -254,6 +254,7 @@ a whole shell. A config file from an earlier version becomes a profile named `de
 artex-cli sync --to lab --dry-run            # what would change on lab
 artex-cli sync --to lab                      # show the changes, ask, then make them
 artex-cli sync --from prod --to lab --to staging --only settings,intercept-rules --yes
+artex-cli sync --to lab --all                # also the kinds that hold secrets, without the secrets
 ```
 
 `sync` makes the targets match the source (the profile in use, or `--from`). It prints
@@ -265,12 +266,18 @@ every change before it makes any, and asks unless you pass `--yes`.
 | `task-categories`, `task-templates` | Name |
 | `intercept-rules`, `rewrite-rules`, `traffic-hooks` | Name |
 | `asset-intercept-rules` (not the built-in ones) | Kind and pattern |
+| `skills` (text files) | Name |
+| With `--all`: `llm-profiles`, `mcp-servers`, `notify-channels`, `proxy-pool`, `custom-tools` | Name, label or key |
 
 - It only creates and updates. `--prune` also deletes what exists only on the target.
 - `--only` and `--skip` choose kinds.
-- LLM profiles, MCP servers, notification channels, the proxy pool, custom tools and skills
-  are not synced, because the API never returns their secrets. Search keys and proxies in
-  the settings are left alone for the same reason.
+- `--all` adds the kinds that hold secrets. The API never returns a stored secret, so they
+  are copied **without** it: no API key, token, env value, header value, proxy or webhook
+  address. `sync` warns about this and lists what each new entry comes without. A new entry
+  does not work until you enter its secret on the target, and a secret the target already
+  has is kept. A proxy pool entry is only its address, so it is never created, and the
+  target refuses a channel that is only a webhook.
+- Search keys and proxies in the settings are never copied, for the same reason.
 - If a target refuses a change, the rest still run and the exit code is 1.
 
 On a fresh server, set the first password with the setup token it prints at startup:

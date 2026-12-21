@@ -32,6 +32,12 @@ def serve(fake, **over):
         "/asset-intercept/rules": {"rules": []},
         "/traffic/rewrite-rules": {"rules": []},
         "/traffic/hooks": {"hooks": []},
+        "/skills": {"skills": []},
+        "/llm/profiles": {"profiles": []},
+        "/mcp": {"servers": []},
+        "/notify/channels": {"channels": []},
+        "/proxy-pool": {"entries": []},
+        "/tools": {"tools": []},
         **over,
     }
     for path, body in data.items():
@@ -233,8 +239,263 @@ def test_a_refused_change_does_not_stop_the_rest(fake, fake2, pair):
 def test_select_kinds():
     assert [k.name for k in sync.select_kinds(["traffic-hooks", "settings"])] == ["settings", "traffic-hooks"]
     assert "settings" not in [k.name for k in sync.select_kinds(skip=["settings"])]
-    with pytest.raises(sync.SyncError, match="unknown kind 'llm-profiles'"):
-        sync.select_kinds(["llm-profiles"])
+    with pytest.raises(sync.SyncError, match="unknown kind 'tasks'"):
+        sync.select_kinds(["tasks"])
+
+
+def test_kinds_with_secrets_are_opt_in():
+    secret = {"llm-profiles", "mcp-servers", "notify-channels", "proxy-pool", "custom-tools"}
+    assert secret.isdisjoint(k.name for k in sync.select_kinds())
+    assert secret <= {k.name for k in sync.select_kinds(secrets=True)}
+    assert [k.name for k in sync.select_kinds(["llm-profiles"])] == ["llm-profiles"]  # naming one is asking
+    assert "proxy-pool" not in [k.name for k in sync.select_kinds(skip=["proxy-pool"], secrets=True)]
+
+
+LLM = {
+    "session_header_mode": "off",
+    "name": "primary",
+    "format": "openai",
+    "base_url": "https://llm.example/v1",
+    "proxy": "__masked__",
+    "proxy_set": True,
+    "model": "m1",
+    "api_key_hint": "…3456",
+    "is_default": True,
+    "priority": 3,
+    "custom_headers_set": False,
+    "retry": {"connect": {"attempts": 0, "interval_ms": 0}},
+}
+LLM_SENT = {
+    "session_header_mode": "off",
+    "name": "primary",
+    "format": "openai",
+    "base_url": "https://llm.example/v1",
+    "model": "m1",
+    "priority": 3,
+    "retry": {"connect": {"attempts": 0, "interval_ms": 0}},
+}
+TOOL = {
+    "key": "lookup_ip",
+    "system": False,
+    "description": "Look up an IP",
+    "schema": {"type": "object", "properties": {"ip": {"type": "string"}}},
+    "agents": [],
+    "enabled": True,
+    "kind": "http",
+    "exec": {
+        "headers": {"X-API-Key": "__masked__"},
+        "headers_set": True,
+        "method": "GET",
+        "url": "https://x",
+    },
+    "deferred": False,
+    "calls": 4,
+}
+ALL = sync.select_kinds(secrets=True)
+
+
+def test_new_entries_arrive_without_their_secrets(fake, fake2, pair):
+    builtin = {"key": "bash", "system": True, "kind": "builtin", "exec": None}
+    serve(
+        fake,
+        **{
+            "/llm/profiles": {"profiles": [{"id": "1", **LLM}]},
+            "/mcp": {
+                "servers": [
+                    {
+                        "id": 3,
+                        "name": "scanner",
+                        "transport": "stdio",
+                        "command": "scan",
+                        "args": ["-q"],
+                        "env": {"API_KEY": "__masked__", "MODE": ""},
+                        "enabled": False,
+                        "last_connect_ok": True,
+                        "tools": ["a"],
+                    }
+                ]
+            },
+            "/notify/channels": {
+                "channels": [
+                    {
+                        "id": 2,
+                        "name": "mail",
+                        "kind": "email",
+                        "enabled": True,
+                        "config": {"host": "smtp.example", "password": "__masked__:…456789"},
+                        "secret_keys": ["password"],
+                    }
+                ]
+            },
+            "/proxy-pool": {
+                "entries": [
+                    {"id": 1, "label": "exit1", "address": "__masked__", "address_set": True, "enabled": True}
+                ]
+            },
+            "/tools": {"tools": [builtin, TOOL]},
+        },
+    )
+    serve(fake2)
+    for path in ("/llm/profiles", "/mcp", "/notify/channels", "/tools/custom"):
+        fake2.add("POST", path, {"id": 1})
+    source, target = pair
+    assert sync.plan(source, target) == []  # not without being asked
+
+    changes = sync.plan(source, target, ALL)
+    assert [(c.action, c.kind, c.withheld) for c in changes] == [
+        ("create", "llm-profiles", ["proxy", "api_key"]),
+        ("create", "mcp-servers", ["env.API_KEY"]),
+        ("create", "notify-channels", ["config.password"]),
+        ("skip", "proxy-pool", []),
+        ("create", "custom-tools", ["exec.headers.X-API-Key"]),
+    ]
+    assert changes[0].describe() == 'create llm-profiles "primary": WITHOUT proxy, api_key'
+    assert "address is a secret" in changes[3].note
+    assert changes[0].as_dict()["withheld"] == ["proxy", "api_key"]
+
+    assert sync.apply(target, changes) == []
+    sent = writes(fake2)
+    assert "__masked__" not in json.dumps(sent)
+    assert sent == [
+        ("POST", "/llm/profiles", LLM_SENT),
+        (
+            "POST",
+            "/mcp",
+            {
+                "name": "scanner",
+                "transport": "stdio",
+                "command": "scan",
+                "args": ["-q"],
+                "env": {"MODE": ""},
+                "enabled": False,
+            },
+        ),
+        (
+            "POST",
+            "/notify/channels",
+            {"name": "mail", "kind": "email", "enabled": True, "config": {"host": "smtp.example"}},
+        ),
+        (
+            "POST",
+            "/tools/custom",
+            {
+                **{
+                    k: TOOL[k]
+                    for k in ("key", "description", "schema", "agents", "enabled", "kind", "deferred")
+                },
+                "exec": {"headers": {}, "method": "GET", "url": "https://x"},
+            },
+        ),
+    ]
+
+
+def test_secrets_the_target_has_are_kept(fake, fake2, pair):
+    serve(
+        fake,
+        **{
+            "/llm/profiles": {"profiles": [{"id": "1", **LLM, "model": "m2"}]},
+            "/proxy-pool": {
+                "entries": [
+                    {"id": 1, "label": "exit1", "address": "__masked__", "address_set": True, "enabled": True}
+                ]
+            },
+            "/tools": {"tools": [{**TOOL, "description": "new"}]},
+        },
+    )
+    serve(
+        fake2,
+        **{
+            # Another key and no proxy here: neither is a difference, and neither is touched.
+            "/llm/profiles": {
+                "profiles": [{"id": "8", **LLM_SENT, "api_key_hint": "…9999", "proxy_set": False}]
+            },
+            "/proxy-pool": {
+                "entries": [
+                    {
+                        "id": 5,
+                        "label": "exit1",
+                        "address": "__masked__",
+                        "address_set": True,
+                        "enabled": False,
+                    }
+                ]
+            },
+            "/tools": {"tools": [{**TOOL, "calls": 0}]},
+        },
+    )
+    fake2.add("POST", "/llm/profiles", {"id": 8})
+    fake2.add("PATCH", "/proxy-pool/5", {})
+    fake2.add("PUT", "/tools/custom/lookup_ip", {})
+    source, target = pair
+    changes = sync.plan(source, target, ALL)
+    assert [(c.kind, sorted(c.fields)) for c in changes] == [
+        ("llm-profiles", ["model"]),
+        ("proxy-pool", ["enabled"]),
+        ("custom-tools", ["description"]),
+    ]
+    assert sync.apply(target, changes) == []
+    assert writes(fake2) == [
+        ("POST", "/llm/profiles", {**LLM_SENT, "model": "m2", "id": 8}),
+        ("PATCH", "/proxy-pool/5", {"enabled": True}),
+        (
+            "PUT",
+            "/tools/custom/lookup_ip",
+            {
+                **{k: TOOL[k] for k in ("key", "schema", "agents", "enabled", "kind", "deferred")},
+                "description": "new",
+                # The target's own placeholder goes back, which the server reads as "keep".
+                "exec": {"headers": {"X-API-Key": "__masked__"}, "method": "GET", "url": "https://x"},
+            },
+        ),
+    ]
+
+
+def test_skills_are_synced_file_by_file(fake, fake2, pair):
+    skill = {"name": "recon", "description": "Recon notes", "mcps": ["scanner"], "calls": 3}
+    serve(
+        fake, **{"/skills": {"skills": [{**skill, "files": ["SKILL.md", "refs/", "refs/a.md", "logo.png"]}]}}
+    )
+    fake.add("GET", "/skills/recon/files/SKILL.md", {"content": "# recon"})
+    fake.add("GET", "/skills/recon/files/refs/a.md", {"content": "new"})
+    fake.add("GET", "/skills/recon/files/logo.png", {"content": "\ufffdPNG"})
+    serve(fake2)
+    fake2.add("POST", "/skills", {"name": "recon"})
+    for path in ("SKILL.md", "refs/a.md"):
+        fake2.add("PUT", f"/skills/recon/files/{path}", {"ok": True})
+    source, target = pair
+
+    changes = sync.plan(source, target)
+    assert changes[0].describe() == 'create skills "recon": 1 file(s) that are not text are left out'
+    assert changes[0].as_dict()["fields"] == {"files": ["SKILL.md", "refs/a.md"]}
+    assert sync.apply(target, changes) == []
+    assert writes(fake2) == [
+        ("POST", "/skills", {"name": "recon", "description": "Recon notes", "mcps": ["scanner"]}),
+        ("PUT", "/skills/recon/files/SKILL.md", {"content": "# recon"}),
+        ("PUT", "/skills/recon/files/refs/a.md", {"content": "new"}),
+    ]
+
+    # Later only the files that differ are written, and extra ones go with --prune.
+    fake2.requests.clear()
+    fake2.add("GET", "/skills", {"skills": [{"name": "recon", "files": ["SKILL.md", "refs/a.md", "old.md"]}]})
+    fake2.add("GET", "/skills/recon/files/SKILL.md", {"content": "# recon"})
+    fake2.add("GET", "/skills/recon/files/refs/a.md", {"content": "old"})
+    fake2.add("GET", "/skills/recon/files/old.md", {"content": "x"})
+    fake2.add("DELETE", "/skills/recon/files/old.md", {"ok": True})
+    changes = sync.plan(source, target, prune=True)
+    assert changes[0].describe().startswith('update skills "recon" (refs/a.md, delete old.md)')
+    assert sync.apply(target, changes) == []
+    assert writes(fake2) == [
+        ("PUT", "/skills/recon/files/refs/a.md", {"content": "new"}),
+        ("DELETE", "/skills/recon/files/old.md", None),
+    ]
+
+
+def test_a_timeout_is_a_failed_change_not_a_crash(fake, pair):
+    source, _ = pair
+    gone = ArtexClient("http://127.0.0.1:1", token="t", timeout=2, trust_env=False)
+    change = sync.Change("task-categories", "create", "a", fields={"name": "a"}, body={"name": "a"})
+    assert sync.apply(gone, [change]) == [change]
+    assert change.error and gone.timeout == 2
 
 
 # ---------------------------------------------------------------- the command
@@ -290,6 +551,25 @@ def test_sync_reports_a_failed_change(fake, fake2, pair, capsys):
     fake2.add("PUT", "/settings", {"error": "workers must be > 0"}, status=400)
     assert cli.main(["sync", "--to", "lab", "-y"]) == cli.EXIT_API
     assert "FAILED: error 400: workers must be > 0" in capsys.readouterr().err
+
+
+def test_all_warns_before_the_plan(fake, fake2, pair, capsys):
+    serve(fake, **{"/llm/profiles": {"profiles": [{"id": "1", **LLM}]}})
+    serve(fake2)
+    assert cli.main(["sync", "--to", "lab", "-n"]) == 0
+    assert "WARNING" not in capsys.readouterr().err
+
+    assert cli.main(["sync", "--to", "lab", "-n", "--all"]) == 0
+    captured = capsys.readouterr()
+    warning, plan = captured.err.split("prod (", 1)
+    assert warning.startswith("WARNING: llm-profiles, mcp-servers, notify-channels, proxy-pool, custom-tools")
+    assert "WITHOUT their secrets" in warning
+    assert 'create llm-profiles "primary": WITHOUT proxy, api_key' in plan
+    assert json.loads(captured.out)["targets"][0]["changes"][0]["withheld"] == ["proxy", "api_key"]
+
+    # Naming such a kind is asking for it, and warns about that kind only.
+    assert cli.main(["sync", "--to", "lab", "-n", "--only", "llm-profiles"]) == 0
+    assert capsys.readouterr().err.startswith("WARNING: llm-profiles hold secrets")
 
 
 def test_sync_refuses_bad_targets(fake, fake2, pair, capsys):

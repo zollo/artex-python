@@ -401,7 +401,7 @@ def cmd_setup(args: argparse.Namespace) -> Any:
 
 def cmd_sync(args: argparse.Namespace) -> Any:
     config = load_config()
-    kinds = sync.select_kinds(_split(args.only), _split(args.skip))
+    kinds = sync.select_kinds(_split(args.only), _split(args.skip), secrets=args.all)
     if not kinds:
         raise UsageError("nothing to sync: --skip removed every kind")
     source_name = args.source or selected_profile(args, config)
@@ -424,6 +424,15 @@ def cmd_sync(args: argparse.Namespace) -> Any:
             raise UsageError(f"profiles {source_name!r} and {name!r} are the same server ({target.base_url})")
         plans.append((name, target, sync.plan(source, target, kinds, prune=args.prune)))
 
+    secret_kinds = [kind.name for kind in kinds if kind.secrets]
+    if secret_kinds:
+        print(
+            f"WARNING: {', '.join(secret_kinds)} hold secrets, and the API never returns a stored secret.\n"
+            "  They are copied WITHOUT their secrets: API keys, tokens, env values, header values,\n"
+            "  proxies and webhook addresses. A new entry will not work until you enter its secret\n"
+            "  on the target. A secret the target already has is kept as it is.",
+            file=sys.stderr,
+        )
     for name, target, changes in plans:
         print(f"{source_name} ({source.base_url}) -> {name} ({target.base_url})", file=sys.stderr)
         for change in changes:
@@ -717,7 +726,11 @@ def build_parser() -> argparse.ArgumentParser:
     op.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     p.set_defaults(local=cmd_profiles)
 
-    kinds = "\n".join(f"  {kind.name:<22} {kind.help}" for kind in sync.KINDS.values())
+    kinds = "\n".join(
+        f"  {kind.name + ('*' if kind.secrets else ''):<22} {kind.help}" for kind in sync.KINDS.values()
+    )
+    kinds += "\n\n  * holds secrets the API never returns: synced only with --all or --only,\n"
+    kinds += "    and then without them. A new entry needs its secret entered on the target."
     p = sub.add_parser(
         "sync",
         help="Copy settings from one profile's instance to others",
@@ -730,6 +743,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--to", action="append", required=True, metavar="PROFILE", help="target; repeat for more")
     p.add_argument("--only", action="append", metavar="KINDS", help="sync only these kinds (comma separated)")
     p.add_argument("--skip", action="append", metavar="KINDS", help="leave these kinds out")
+    p.add_argument(
+        "--all",
+        action="store_true",
+        help="also sync the kinds that hold secrets (marked *), WITHOUT the secrets themselves",
+    )
     p.add_argument("--prune", action="store_true", help="also delete entries that exist only on the target")
     p.add_argument("-n", "--dry-run", action="store_true", help="show the changes and make none")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
