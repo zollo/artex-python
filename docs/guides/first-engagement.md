@@ -89,13 +89,14 @@ while True:
     task = client.tasks.get(task_id)
     stats = client.stats(task=task_id)
     print(task["status"], stats)
-    if task["status"] not in ("running", "planning"):
+    if task["status"] in ("done", "failed", "timeout"):
         break
     time.sleep(30)
 ```
 
-The status names come from the server. Print `task["status"]` on your version and adjust the
-condition.
+A task is `created`, `queued`, `running` or `paused` while it can still change, and ends
+as `done`, `failed` or `timeout`. To do this in CI, see
+[Scan from GitHub Actions](scan-in-github-actions.md).
 
 Steer the task while it runs:
 

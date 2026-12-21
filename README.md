@@ -243,6 +243,30 @@ Runnable scripts are in [`examples/`](examples):
 - [`export_findings_raw.py`](examples/export_findings_raw.py): the same with only the
   standard library, without this package
 - [`export_findings.sh`](examples/export_findings.sh): the same with `artex-cli`
+- [`scan_and_report.py`](examples/scan_and_report.py): start a task, wait for it to
+  finish and report on its findings
+- [`github-actions/scan-and-report.yml`](examples/github-actions/scan-and-report.yml): a
+  sample GitHub Actions workflow that runs that script
+
+### Scan from GitHub Actions
+
+Copy [`examples/github-actions/scan-and-report.yml`](examples/github-actions/scan-and-report.yml)
+to `.github/workflows/` in your repository and add the secrets `ARTEX_URL` and
+`ARTEX_TOKEN`. Run it from the Actions tab with a task name and goal. The job starts the
+task, waits until it is `done`, `failed` or `timeout`, writes a table of the findings to
+the job summary, keeps `summary.md`, `findings.json` and ARTEX's own `report.md` as an
+artifact, and fails when an open finding is `high` or worse (`--fail-on`).
+
+```bash
+# The same from a shell
+python examples/scan_and_report.py --name "Acme web" --goal "Assess shop.acme.example ..." \
+  --wait-minutes 120 --fail-on high --report-dir artex-report
+```
+
+Exit codes: 0 done and clean, 1 a finding reached `--fail-on`, 2 bad usage, 3 server
+error, 4 the task failed or timed out, 5 still going when the wait ran out. The
+[guide](https://zollo.github.io/artex-python/guides/scan-in-github-actions/) has the
+options, the outputs and a scheduled variant.
 
 ## Security notes
 

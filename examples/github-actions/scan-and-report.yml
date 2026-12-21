@@ -1,0 +1,135 @@
+# A sample workflow: start an ARTEX task, wait for it to finish, report its findings.
+#
+# Copy this file to .github/workflows/ in your own repository, then add two
+# repository secrets (Settings > Secrets and variables > Actions):
+#
+#   ARTEX_URL    the address of your ARTEX panel, such as https://artex.example
+#   ARTEX_TOKEN  a session token (or set ARTEX_PASSWORD instead, see below)
+#
+# The runner must be able to reach the ARTEX server. For a server on a private
+# network, change `runs-on` to a self-hosted runner inside that network.
+#
+# ARTEX runs offensive tooling. Only point a task at systems you are authorised
+# to test.
+name: ARTEX scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Task name
+        required: true
+        default: Scheduled scan
+      goal:
+        description: What to test and what counts as success (80 characters or more)
+        required: true
+      company-id:
+        description: Id of the ARTEX company whose scope the task uses (optional)
+        required: false
+      fail-on:
+        description: Fail the job when an open finding has this severity or worse
+        type: choice
+        default: high
+        options: [critical, high, medium, low, never]
+      wait-minutes:
+        description: Longest time to wait for the task
+        default: "120"
+  # To scan on a schedule, uncomment these lines and put the task's fields in a
+  # JSON file in your repository (see "Scan on a schedule" below).
+  # schedule:
+  #   - cron: "0 2 * * 1"
+
+permissions:
+  contents: read
+
+# One scan at a time. A second run waits for the first.
+concurrency: artex-scan
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    # Keep this above wait-minutes, so the script and not the runner ends the wait.
+    timeout-minutes: 180
+    env:
+      ARTEX_URL: ${{ secrets.ARTEX_URL }}
+      ARTEX_TOKEN: ${{ secrets.ARTEX_TOKEN }}
+      # To log in with a password instead of a token, remove ARTEX_TOKEN above
+      # and set: ARTEX_PASSWORD: ${{ secrets.ARTEX_PASSWORD }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # The client and the script come from the same checkout, so they match.
+      # Set `ref` to a release tag to pin the version.
+      - name: Get artex-client
+        uses: actions/checkout@v4
+        with:
+          repository: zollo/artex-python
+          path: artex-python
+
+      - name: Install artex-client
+        run: pip install ./artex-python
+
+      - name: Scan, wait and report
+        id: scan
+        # Inputs reach the script through the environment, never pasted into the
+        # command, so a quote in a task name cannot change what runs.
+        env:
+          TASK_NAME: ${{ inputs.name }}
+          TASK_GOAL: ${{ inputs.goal }}
+          COMPANY_ID: ${{ inputs.company-id }}
+          FAIL_ON: ${{ inputs.fail-on || 'high' }}
+          WAIT_MINUTES: ${{ inputs.wait-minutes || '120' }}
+        run: |
+          args=(--name "$TASK_NAME" --goal "$TASK_GOAL")
+          if [ -n "$COMPANY_ID" ]; then
+            args+=(--company-id "$COMPANY_ID")
+          fi
+          python artex-python/examples/scan_and_report.py "${args[@]}" \
+            --fail-on "$FAIL_ON" \
+            --wait-minutes "$WAIT_MINUTES" \
+            --pause-on-wait-timeout \
+            --report-dir artex-report
+
+      # Runs when the scan step failed too, so the report is kept either way.
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: artex-report
+          path: artex-report/
+          if-no-files-found: ignore
+
+      # The script sets outputs a later step can use: task-id, status, critical,
+      # high, medium, low and total.
+      - name: Show the counts
+        if: always() && steps.scan.outputs.status != ''
+        env:
+          TASK_ID: ${{ steps.scan.outputs.task-id }}
+          STATUS: ${{ steps.scan.outputs.status }}
+          CRITICAL: ${{ steps.scan.outputs.critical }}
+          HIGH: ${{ steps.scan.outputs.high }}
+        run: echo "task $TASK_ID ended as $STATUS with $CRITICAL critical and $HIGH high findings"
+
+# Scan on a schedule
+#
+# A scheduled run has no inputs. Check out your own repository as well and read
+# the task from a file in it:
+#
+#       - uses: actions/checkout@v4          # your repository, for artex/task.json
+#       ...
+#       - name: Scan, wait and report
+#         run: |
+#           python artex-python/examples/scan_and_report.py \
+#             --task-file artex/task.json --report-dir artex-report
+#
+# artex/task.json holds the fields of the task, for example:
+#
+#   {
+#     "name": "Weekly shop scan",
+#     "description": "External test of the Acme shop",
+#     "goal": "Assess shop.acme.example for authentication bypass. Success is a reproducible request that reaches an authenticated page without valid credentials.",
+#     "company_ids": [4],
+#     "timeout_seconds": 7200
+#   }

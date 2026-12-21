@@ -173,3 +173,6 @@ jobs:
 
 The runner must be able to reach the ARTEX server, which usually means a self-hosted
 runner inside your network.
+
+To start a task, wait for it and report on its findings in one job, see
+[Scan from GitHub Actions](scan-in-github-actions.md).
