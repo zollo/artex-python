@@ -33,7 +33,7 @@ need no network and no real server. CI runs both commands on Python 3.12, 3.13 a
 | `src/artex_client/cli.py` | `artex-cli`, generated from `SPECS` |
 | `src/artex_client/errors.py` | The exception classes |
 | `tests/` | Tests for the client, the resources and the command line |
-| `examples/` | Runnable scripts, covered by `tests/test_examples.py` |
+| `examples/` | Runnable scripts, covered by `tests/test_examples.py` and `tests/test_scan_example.py` |
 | `docs/` | This site |
 | `scripts/gen_resource_docs.py` | Writes the resource table page from `SPECS` |
 | `scripts/check_commit_message.py` | Checks that a commit message is a conventional commit |
