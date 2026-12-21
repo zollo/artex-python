@@ -11,7 +11,7 @@ generated from the same table as the library's attributes, so anything `client.t
 do, `artex-cli tasks` can do.
 
 ```bash
-artex-cli --url http://127.0.0.1:8787 login          # prompts for the password
+artex-cli setup                                      # save a server and log in, step by step
 artex-cli status
 artex-cli resources -o table                         # every resource and what it supports
 
@@ -36,6 +36,7 @@ There are two kinds of command:
 | Kind | Commands |
 | --- | --- |
 | Session and server | `login`, `logout`, `init`, `status`, `resources`, `api` |
+| Profiles | `setup`, `profiles`, `sync`: [several instances](profiles.md) and [copying settings between them](sync.md) |
 | Resources | One per resource: `tasks`, `findings`, `llm-profiles` and so on, each with `list`, `get`, `create`, `update`, `delete` and `action` as far as the API supports them |
 
 ## Global options
@@ -44,8 +45,9 @@ Global options go before the command.
 
 | Option | Meaning |
 | --- | --- |
-| `--url URL` | Server address. Default: the saved login, then `http://127.0.0.1:8787`. |
-| `--token TOKEN` | Session token. Default: `ARTEX_TOKEN`, then the saved login. |
+| `--profile NAME` | Saved profile to use. Default: `ARTEX_PROFILE`, then the active profile. |
+| `--url URL` | Server address. Default: the profile's, then `http://127.0.0.1:8787`. |
+| `--token TOKEN` | Session token. Default: `ARTEX_TOKEN`, then the profile's. |
 | `--timeout SECONDS` | Seconds to wait for a response. Default 30. |
 | `--insecure` | Do not verify the TLS certificate. |
 | `--ca-bundle FILE` | CA bundle to verify the server with. |
@@ -69,4 +71,6 @@ artex-cli resources -o table     # every resource and its operations
 
 [!ref](commands.md)
 [!ref](input-and-output.md)
+[!ref](profiles.md)
+[!ref](sync.md)
 [!ref](configuration.md)

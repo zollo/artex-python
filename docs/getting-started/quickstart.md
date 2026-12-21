@@ -30,6 +30,9 @@ artex-cli status
 `login` saves the server address and session token, so later commands need neither `--url`
 nor a password. `status` shows the server's health and whether your session is valid.
 
+`artex-cli setup` does the same step by step, asking for the address and the password. It
+is also how you add a second server: see [Profiles](../cli/profiles.md).
+
 ## 3. Create a company and a task
 
 +++ Command line

@@ -86,7 +86,9 @@ Changing the password ends existing sessions, so log in again afterwards.
 
 ## Saved sessions
 
-`artex-cli login` writes the server address and session token to a config file:
+`artex-cli login` writes the server address and session token to a profile in a config
+file. The file can hold several profiles, one per ARTEX instance: see
+[Profiles](../cli/profiles.md), or run `artex-cli setup` to be asked for each value.
 
 | Order | Location |
 | --- | --- |

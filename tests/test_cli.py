@@ -20,7 +20,11 @@ def test_login_saves_the_session_privately(fake, capsys, monkeypatch):
     assert run(fake, "login", token=None) == 0
     assert fake.last.json == {"username": "ARTEX", "password": "pw"}
     path = cli.config_path()
-    assert json.loads(path.read_text()) == {"url": fake.url, "token": "jwt-1"}
+    assert json.loads(path.read_text()) == {
+        "version": 2,
+        "active": "default",
+        "profiles": {"default": {"url": fake.url, "token": "jwt-1", "username": "ARTEX"}},
+    }
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert "jwt-1" not in capsys.readouterr().err
 
@@ -48,7 +52,7 @@ def test_logout_forgets_the_token(fake):
     cli.save_config({"url": fake.url, "token": "saved"})
     assert cli.main(["logout"]) == 0
     assert fake.last.headers["authorization"] == "Bearer saved"
-    assert cli.load_config() == {"url": fake.url}
+    assert cli.load_config()["profiles"] == {"default": {"url": fake.url}}
 
 
 def test_list_as_json_and_table(fake, capsys):

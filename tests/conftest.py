@@ -91,8 +91,7 @@ def _handler(fake: FakeArtex) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-@pytest.fixture
-def fake():
+def _serve_fake():
     state = FakeArtex()
     server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(state))
     state.url = f"http://127.0.0.1:{server.server_address[1]}"
@@ -104,6 +103,17 @@ def fake():
 
 
 @pytest.fixture
+def fake():
+    yield from _serve_fake()
+
+
+@pytest.fixture
+def fake2():
+    """A second instance, for commands that talk to two servers."""
+    yield from _serve_fake()
+
+
+@pytest.fixture
 def client(fake: FakeArtex) -> ArtexClient:
     return ArtexClient(fake.url, token="tok", trust_env=False)
 
@@ -111,7 +121,7 @@ def client(fake: FakeArtex) -> ArtexClient:
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path):
     """Keep the CLI away from the real config file and environment."""
-    for name in ("ARTEX_URL", "ARTEX_TOKEN", "ARTEX_PASSWORD"):
+    for name in ("ARTEX_URL", "ARTEX_TOKEN", "ARTEX_PASSWORD", "ARTEX_PROFILE"):
         monkeypatch.delenv(name, raising=False)
     for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
         monkeypatch.delenv(name, raising=False)

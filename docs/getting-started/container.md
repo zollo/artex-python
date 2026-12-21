@@ -224,13 +224,15 @@ docker run --rm -v artex-config:/config artex-cli logout
 docker volume rm artex-config      # removes the saved address as well
 ```
 
-For several servers, keep one config file per server in the same volume:
+For several servers, save one [profile](../cli/profiles.md) per server in the same volume.
+`setup` asks for each value and needs `-it`:
 
 ```bash
-docker run --rm -it -v artex-config:/config -e ARTEX_CONFIG=/config/staging.json \
-  artex-cli --url https://staging.example login
+docker run --rm -it -v artex-config:/config artex-cli setup
 
-docker run --rm -v artex-config:/config -e ARTEX_CONFIG=/config/staging.json artex-cli tasks list
+docker run --rm -v artex-config:/config artex-cli profiles list -o table
+docker run --rm -v artex-config:/config artex-cli --profile staging tasks list
+docker run --rm -v artex-config:/config -e ARTEX_PROFILE=staging artex-cli tasks list
 ```
 
 ### Your existing config file

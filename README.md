@@ -9,6 +9,8 @@ serves under `/api`.
 - Create, read, update and delete for 25 resources, from tasks and findings to LLM
   profiles and traffic rules
 - `artex-cli`, a command line tool generated from the same resource table as the library
+- Profiles for several ARTEX instances, a setup wizard, and `sync` to copy settings from
+  one instance to another
 
 Full documentation: <https://zollo.github.io/artex-python/>
 
@@ -223,8 +225,53 @@ artex-cli api GET /exploration/findings/export -p format=csv -p scope=all --outp
 
 `login` saves the server address and session token to `~/.config/artex/config.json`,
 readable by you only. The saved token is sent only to the server that issued it. The
-environment variables `ARTEX_URL`, `ARTEX_TOKEN`, `ARTEX_PASSWORD` and `ARTEX_CONFIG`
-override the file, and `--password-stdin` reads the password from a pipe.
+environment variables `ARTEX_PROFILE`, `ARTEX_URL`, `ARTEX_TOKEN`, `ARTEX_PASSWORD` and
+`ARTEX_CONFIG` override the file, and `--password-stdin` reads the password from a pipe.
+
+### Several instances: profiles
+
+A profile is one ARTEX instance: its address, your session and its TLS options. Save as
+many as you need. One is the active profile, which every command uses unless you name
+another.
+
+```bash
+artex-cli setup                              # wizard: name, address, login, active profile
+artex-cli profiles list -o table             # see the profiles; the token is never shown
+artex-cli profiles show                      # the profile in use
+artex-cli profiles use lab                   # make another one active
+artex-cli --profile prod tasks list          # use one for a single command
+artex-cli profiles remove lab
+```
+
+`setup` asks for each value, checks the server and logs in. Run it again to add or change
+a profile. In a script, `artex-cli --profile staging --url https://staging.example login
+--password-stdin` creates a profile without questions. `ARTEX_PROFILE` picks a profile for
+a whole shell. A config file from an earlier version becomes a profile named `default`.
+
+### Sync settings between instances
+
+```bash
+artex-cli sync --to lab --dry-run            # what would change on lab
+artex-cli sync --to lab                      # show the changes, ask, then make them
+artex-cli sync --from prod --to lab --to staging --only settings,intercept-rules --yes
+```
+
+`sync` makes the targets match the source (the profile in use, or `--from`). It prints
+every change before it makes any, and asks unless you pass `--yes`.
+
+| Kind | Matched by |
+| --- | --- |
+| `settings` (the ones that are not secrets and not tied to one instance) | |
+| `task-categories`, `task-templates` | Name |
+| `intercept-rules`, `rewrite-rules`, `traffic-hooks` | Name |
+| `asset-intercept-rules` (not the built-in ones) | Kind and pattern |
+
+- It only creates and updates. `--prune` also deletes what exists only on the target.
+- `--only` and `--skip` choose kinds.
+- LLM profiles, MCP servers, notification channels, the proxy pool, custom tools and skills
+  are not synced, because the API never returns their secrets. Search keys and proxies in
+  the settings are left alone for the same reason.
+- If a target refuses a change, the rest still run and the exit code is 1.
 
 On a fresh server, set the first password with the setup token it prints at startup:
 

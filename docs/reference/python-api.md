@@ -21,6 +21,11 @@ from artex_client import (
 
 The package ships a `py.typed` marker, so type checkers read its annotations.
 
+Two modules back the command line tool and can be used on their own:
+`artex_client.sync` ([Sync between instances](../cli/sync.md#from-python)) with `plan`,
+`apply`, `select_kinds`, `KINDS` and `Change`, and `artex_client.profiles`, which reads and
+writes the [profiles file](../cli/configuration.md#the-config-file).
+
 ## ArtexClient
 
 ```python
