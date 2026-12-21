@@ -31,7 +31,7 @@ you can do on that ARTEX server.
 | --- | --- |
 | `ARTEX_TOKEN` and `ARTEX_PASSWORD` from a secret store | `--token` on the command line, which lands in shell history and the process list |
 | `--password-stdin` in scripts | Passwords in script files |
-| A separate `ARTEX_CONFIG` per server | Copying one config file between machines |
+| A profile per server (`artex-cli setup`) | Copying one config file between machines |
 | `logout` at the end of a CI job | Long-lived tokens in CI logs or artifacts |
 
 Listings mask stored secrets such as LLM API keys, and the client's merge on update keeps

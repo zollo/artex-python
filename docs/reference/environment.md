@@ -10,9 +10,10 @@ order: 200
 
 | Variable | Used by | Meaning |
 | --- | --- | --- |
+| `ARTEX_PROFILE` | `artex-cli` | Saved profile to use instead of the active one. |
 | `ARTEX_URL` | `artex-cli`, `ArtexClient.from_env()` | Server address. |
 | `ARTEX_TOKEN` | `artex-cli`, `ArtexClient.from_env()` | Session token. |
-| `ARTEX_PASSWORD` | `artex-cli login`, `artex-cli init` | Password, instead of the prompt. |
+| `ARTEX_PASSWORD` | `artex-cli login`, `init`, `setup` | Password, instead of the prompt. |
 | `ARTEX_CONFIG` | `artex-cli` | Path of the config file. |
 | `XDG_CONFIG_HOME` | `artex-cli` | Base directory of the config file when `ARTEX_CONFIG` is not set. |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | both | Proxy settings. The library ignores them with `trust_env=False`. |
@@ -35,8 +36,8 @@ order: 200
 | Code | Meaning | Library exception |
 | --- | --- | --- |
 | 0 | Success | |
-| 1 | The server returned an error | `APIError` and its subclasses |
-| 2 | Bad usage | `UnsupportedOperationError`, `ValueError`, invalid arguments |
+| 1 | The server returned an error, or a `sync` target refused a change | `APIError` and its subclasses |
+| 2 | Bad usage, including an unknown profile | `UnsupportedOperationError`, `ValueError`, invalid arguments |
 | 3 | The server could not be reached | `ArtexConnectionError` |
 | 130 | Interrupted | |
 

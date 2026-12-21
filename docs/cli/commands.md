@@ -16,12 +16,13 @@ artex-cli login -u ARTEX
 echo "$PASSWORD" | artex-cli login --password-stdin
 ```
 
-Logs in and saves the server address and session token. The password comes from
-`--password-stdin`, then `ARTEX_PASSWORD`, then a prompt.
+Logs in and saves the server address and session token to the [profile](profiles.md) in
+use. With `--profile NAME` it creates that profile if it does not exist. The password comes
+from `--password-stdin`, then `ARTEX_PASSWORD`, then a prompt.
 
 | Option | Meaning |
 | --- | --- |
-| `-u`, `--username NAME` | User name. Default `ARTEX`. |
+| `-u`, `--username NAME` | User name. Default: the profile's, then `ARTEX`. |
 | `--password-stdin` | Read the password from standard input. |
 
 ### logout
@@ -30,8 +31,21 @@ Logs in and saves the server address and session token. The password comes from
 artex-cli logout
 ```
 
-Ends the session on the server and removes the saved token. It succeeds even when the
-session has already expired.
+Ends the session on the server and removes the saved token of the profile in use. It
+succeeds even when the session has already expired.
+
+### setup, profiles and sync
+
+```bash
+artex-cli setup
+artex-cli profiles list -o table
+artex-cli profiles use lab
+artex-cli sync --to lab --dry-run
+```
+
+`setup` adds a profile step by step, `profiles` shows the saved profiles and sets the active
+one, and `sync` copies settings from one profile's instance to others. See
+[Profiles](profiles.md) and [Sync between instances](sync.md).
 
 ### init
 
