@@ -120,6 +120,9 @@ class ArtexClient:
             ``False`` to skip verification, a path to a CA bundle, or an
             ``ssl.SSLContext``.
         trust_env: Honour ``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``NO_PROXY``.
+        flavor: ``"official"`` for upstream ARTEX or ``"artex070"`` for the
+            ARTEX070 distribution. Leave it out and the client asks the server
+            the first time the answer matters; see :attr:`flavor`.
 
     Example::
 
@@ -138,6 +141,7 @@ class ArtexClient:
         verify: bool | str | os.PathLike[str] | ssl.SSLContext = True,
         trust_env: bool = True,
         user_agent: str | None = None,
+        flavor: str | None = None,
     ) -> None:
         base = base_url.strip().rstrip("/")
         if base.endswith("/api"):
@@ -145,8 +149,11 @@ class ArtexClient:
         parsed = urllib.parse.urlsplit(base)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError(f"base_url must be an http(s) URL, got {base_url!r}")
+        if flavor is not None and flavor not in res.FLAVORS:
+            raise ValueError(f"flavor must be one of {', '.join(res.FLAVORS)}, got {flavor!r}")
         self.base_url = base
         self.token = token
+        self._flavor = flavor
         self.timeout = timeout
         self.user_agent = user_agent or f"artex-client/{__version__}"
 
@@ -183,9 +190,10 @@ class ArtexClient:
 
     @classmethod
     def from_env(cls, **kwargs: Any) -> ArtexClient:
-        """Build a client from ``ARTEX_URL`` and ``ARTEX_TOKEN``."""
+        """Build a client from ``ARTEX_URL``, ``ARTEX_TOKEN`` and ``ARTEX_FLAVOR``."""
         kwargs.setdefault("base_url", os.environ.get("ARTEX_URL") or DEFAULT_URL)
         kwargs.setdefault("token", os.environ.get("ARTEX_TOKEN") or None)
+        kwargs.setdefault("flavor", os.environ.get("ARTEX_FLAVOR") or None)
         return cls(**kwargs)
 
     def __repr__(self) -> str:
@@ -351,7 +359,10 @@ class ArtexClient:
     # ------------------------------------------------------------------ auth
 
     def auth_status(self) -> dict[str, Any]:
-        """Whether the admin password is set: ``{"initialized": bool}``."""
+        """Whether the admin password is set: ``{"initialized": bool}``.
+
+        ARTEX070 adds ``sso_enabled`` and ``sso_enforced``.
+        """
         return self.request("GET", "/auth/status")
 
     def login(self, username: str, password: str) -> str:
@@ -395,9 +406,42 @@ class ArtexClient:
 
     # ------------------------------------------------------------ server info
 
+    @property
+    def flavor(self) -> str:
+        """Which ARTEX this server is: ``"official"`` or ``"artex070"``.
+
+        The value given to the constructor wins. Otherwise the client asks the
+        server once (see :meth:`detect_flavor`) and remembers the answer.
+        """
+        if self._flavor is None:
+            self._flavor = self.detect_flavor()
+        return self._flavor
+
+    @flavor.setter
+    def flavor(self, value: str | None) -> None:
+        if value is not None and value not in res.FLAVORS:
+            raise ValueError(f"flavor must be one of {', '.join(res.FLAVORS)}, got {value!r}")
+        self._flavor = value
+
+    def detect_flavor(self) -> str:
+        """Ask the server which ARTEX it is. Needs no login.
+
+        ``GET /api/auth/status`` is public on both. Only ARTEX070 reports
+        ``sso_enabled`` there, so that key tells the two apart.
+        """
+        status = self.auth_status()
+        if isinstance(status, dict) and "sso_enabled" in status:
+            return res.ARTEX070
+        return res.OFFICIAL
+
     def me(self) -> dict[str, Any]:
-        """The logged-in user."""
-        return self.request("GET", "/me")
+        """The logged-in user.
+
+        Official ARTEX answers with ``id``, ``username``, ``auth_method``,
+        ``issued_at`` and ``expires_at``; ARTEX070 with ``id``, ``username``,
+        ``display_name``, ``email`` and ``role``.
+        """
+        return self.request("GET", "/auth/me" if self.flavor == res.ARTEX070 else "/me")
 
     def health(self) -> dict[str, Any]:
         """Server version, build and isolation mode. Needs no login."""

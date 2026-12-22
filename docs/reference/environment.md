@@ -13,6 +13,7 @@ order: 200
 | `ARTEX_PROFILE` | `artex-cli` | Saved profile to use instead of the active one. |
 | `ARTEX_URL` | `artex-cli`, `ArtexClient.from_env()` | Server address. |
 | `ARTEX_TOKEN` | `artex-cli`, `ArtexClient.from_env()` | Session token. |
+| `ARTEX_FLAVOR` | `artex-cli`, `ArtexClient.from_env()` | Which ARTEX the server is: `official` or `artex070`. Default: ask the server. |
 | `ARTEX_PASSWORD` | `artex-cli login`, `init`, `setup` | Password, instead of the prompt. |
 | `ARTEX_CONFIG` | `artex-cli` | Path of the config file. |
 | `XDG_CONFIG_HOME` | `artex-cli` | Base directory of the config file when `ARTEX_CONFIG` is not set. |

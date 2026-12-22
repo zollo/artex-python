@@ -109,7 +109,7 @@ artex-cli profiles remove lab                # forget the profile; asks first, -
 repoints the active profile. To add an instance next to it, name a new profile:
 `artex-cli --profile other --url https://other.example login`.
 
-`login` also remembers the user name, and `--insecure` or `--ca-bundle` if you passed one,
+`login` also remembers the user name, the [server flavor](../guides/server-flavors.md), and `--insecure` or `--ca-bundle` if you passed one,
 so later commands on that profile need no options. Removing the active profile leaves no
 profile active until you pick one, unless only one is left.
 

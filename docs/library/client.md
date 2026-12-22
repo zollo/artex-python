@@ -38,8 +38,9 @@ ArtexClient(
 | `verify` | `True` verifies TLS certificates with the system store. `False` skips verification. A path names a CA bundle. An `ssl.SSLContext` is used as it is. |
 | `trust_env` | Honour `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. Pass `False` to ignore them. |
 | `user_agent` | The `User-Agent` header. The default is `artex-client/<version>`. |
+| `flavor` | `"official"` or `"artex070"`. Leave it out and the client asks the server when it matters. See [Server flavors](../guides/server-flavors.md). |
 
-`ArtexClient.from_env(**kwargs)` builds a client from `ARTEX_URL` and `ARTEX_TOKEN`, and
+`ArtexClient.from_env(**kwargs)` builds a client from `ARTEX_URL`, `ARTEX_TOKEN` and `ARTEX_FLAVOR`, and
 passes any other keyword argument to the constructor.
 
 ## Attributes
@@ -105,7 +106,9 @@ See [Authentication](../getting-started/authentication.md).
 
 | Method | What it does |
 | --- | --- |
-| `me()` | The logged-in user. |
+| `me()` | The logged-in user. The fields differ by [server flavor](../guides/server-flavors.md). |
+| `flavor` | `"official"` or `"artex070"`. Detected on first use unless you passed `flavor=`. |
+| `detect_flavor()` | Ask the server which ARTEX it is. Needs no login. |
 | `health()` | Server version, build and isolation mode. Needs no login. |
 | `ready()` | Readiness probe. Raises `ServerError` while the server is not ready. |
 | `stats(task=None)` | Dashboard counters, for the active task or for `task`. |
@@ -114,6 +117,7 @@ See [Authentication](../getting-started/authentication.md).
 ```python
 import time
 from artex_client import ArtexConnectionError, ServerError
+
 
 def wait_until_ready(client, attempts=30):
     for _ in range(attempts):

@@ -23,9 +23,12 @@ from .errors import (
     ServerError,
     UnsupportedOperationError,
 )
-from .resources import SPECS, Action, Collection, ResourceSpec
+from .resources import ARTEX070, FLAVORS, OFFICIAL, SPECS, Action, Collection, ResourceSpec
 
 __all__ = [
+    "ARTEX070",
+    "FLAVORS",
+    "OFFICIAL",
     "SPECS",
     "APIError",
     "Action",

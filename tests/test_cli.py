@@ -17,13 +17,16 @@ def run(fake, *argv: str, token: str | None = "tok") -> int:
 def test_login_saves_the_session_privately(fake, capsys, monkeypatch):
     fake.add("POST", "/auth/login", {"token": "jwt-1"})
     monkeypatch.setenv("ARTEX_PASSWORD", "pw")
+    fake.add("GET", "/auth/status", {"initialized": True})
     assert run(fake, "login", token=None) == 0
-    assert fake.last.json == {"username": "ARTEX", "password": "pw"}
+    assert fake.sent("POST", "/auth/login")[-1].json == {"username": "ARTEX", "password": "pw"}
     path = cli.config_path()
     assert json.loads(path.read_text()) == {
         "version": 2,
         "active": "default",
-        "profiles": {"default": {"url": fake.url, "token": "jwt-1", "username": "ARTEX"}},
+        "profiles": {
+            "default": {"url": fake.url, "token": "jwt-1", "username": "ARTEX", "flavor": "official"}
+        },
     }
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert "jwt-1" not in capsys.readouterr().err
@@ -33,7 +36,7 @@ def test_login_reads_the_password_from_stdin(fake, monkeypatch):
     fake.add("POST", "/auth/login", {"token": "jwt-1"})
     monkeypatch.setattr("sys.stdin", io.StringIO("from-stdin\n"))
     assert run(fake, "login", "-u", "joe", "--password-stdin", token=None) == 0
-    assert fake.last.json == {"username": "joe", "password": "from-stdin"}
+    assert fake.sent("POST", "/auth/login")[-1].json == {"username": "joe", "password": "from-stdin"}
 
 
 def test_saved_token_is_used_only_for_its_own_server(fake):
@@ -200,6 +203,57 @@ def test_status(fake, capsys):
     assert run(fake, "status") == 0
     out = json.loads(capsys.readouterr().out)
     assert out["authenticated"] is True and out["user"] == {"username": "ARTEX"}
+    assert out["flavor"] == "official"
+
+
+ARTEX070_STATUS = {"initialized": True, "sso_enabled": False, "sso_enforced": False}
+
+
+def test_status_on_artex070_reads_the_user_from_auth_me(fake, capsys):
+    fake.add("GET", "/health", {"ok": True})
+    fake.add("GET", "/auth/status", ARTEX070_STATUS)
+    fake.add("GET", "/auth/me", {"username": "joe", "role": "manager"})
+    assert run(fake, "status") == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["flavor"] == "artex070"
+    assert out["user"] == {"username": "joe", "role": "manager"}
+    assert fake.sent("GET", "/me") == []
+
+
+def test_login_remembers_the_flavor_and_later_runs_do_not_ask_again(fake, monkeypatch, capsys):
+    fake.add("POST", "/auth/login", {"token": "jwt-1"})
+    fake.add("GET", "/auth/status", ARTEX070_STATUS)
+    fake.add("GET", "/auth/me", {"username": "joe"})
+    monkeypatch.setenv("ARTEX_PASSWORD", "pw")
+    assert run(fake, "login", token=None) == 0
+    assert cli.load_config()["profiles"]["default"]["flavor"] == "artex070"
+    fake.requests.clear()
+    assert cli.main(["api", "GET", "/auth/me"]) == 0
+    assert cli.main(["tasks", "action", "clear-timeout", "7"]) == 2
+    assert "only available on official ARTEX; this server is ARTEX070" in capsys.readouterr().err
+    assert fake.sent("GET", "/auth/status") == []
+    assert fake.sent("DELETE", "/tasks/7/timeout") == []
+
+
+def test_flavor_option_and_environment_override_the_server(fake, monkeypatch, capsys):
+    fake.add("GET", "/auth/status", {"initialized": True})
+    fake.add("POST", "/proxy-pool/3/check", {"ok": True})
+    assert run(fake, "--flavor", "artex070", "proxy-pool", "action", "check", "3") == 2
+    assert "only available on official ARTEX" in capsys.readouterr().err
+    monkeypatch.setenv("ARTEX_FLAVOR", "artex070")
+    assert run(fake, "proxy-pool", "action", "check", "3") == 2
+    assert run(fake, "--flavor", "official", "proxy-pool", "action", "check", "3") == 0
+    monkeypatch.setenv("ARTEX_FLAVOR", "nonsense")
+    assert run(fake, "tasks", "list") == 2
+    assert "ARTEX_FLAVOR must be one of" in capsys.readouterr().err
+    assert fake.sent("GET", "/auth/status") == []
+
+
+def test_official_only_actions_run_on_an_official_server(fake):
+    fake.add("GET", "/auth/status", {"initialized": True})
+    fake.add("DELETE", "/tasks/7/timeout", {"ok": True})
+    assert run(fake, "tasks", "action", "clear-timeout", "7") == 0
+    assert len(fake.sent("DELETE", "/tasks/7/timeout")) == 1
 
 
 def test_resources_lists_every_spec(fake, capsys):

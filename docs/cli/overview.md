@@ -48,6 +48,7 @@ Global options go before the command.
 | `--profile NAME` | Saved profile to use. Default: `ARTEX_PROFILE`, then the active profile. |
 | `--url URL` | Server address. Default: the profile's, then `http://127.0.0.1:8787`. |
 | `--token TOKEN` | Session token. Default: `ARTEX_TOKEN`, then the profile's. |
+| `--flavor official\|artex070` | Which ARTEX the server is. Default: `ARTEX_FLAVOR`, then the profile's, then ask the server. |
 | `--timeout SECONDS` | Seconds to wait for a response. Default 30. |
 | `--insecure` | Do not verify the TLS certificate. |
 | `--ca-bundle FILE` | CA bundle to verify the server with. |

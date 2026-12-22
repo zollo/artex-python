@@ -13,7 +13,8 @@ This page is generated from `artex_client.resources.SPECS` by
 
 Every resource the library and `artex-cli` know, with the API route behind each
 operation. Paths are relative to `/api`. `{id}` is the entry's id, and `{task}` or
-`{agent}` is the id of the owner of a nested resource.
+`{agent}` is the id of the owner of a nested resource. An action marked "only" exists on
+one [server flavor](../guides/server-flavors.md).
 
 | Resource | Python | Operations |
 | --- | --- | --- |
@@ -73,7 +74,7 @@ Penetration test tasks.
 | `coverage` | `GET /tasks/{id}/coverage` | Asset coverage estimate |
 | `egress` | `GET /tasks/{id}/egress` | Sandbox egress allowlist and decisions |
 | `lessons` | `GET /tasks/{id}/lessons` | Lessons extracted from the task |
-| `clear-timeout` | `DELETE /tasks/{id}/timeout` | Remove the task deadline |
+| `clear-timeout` | `DELETE /tasks/{id}/timeout` | Remove the task deadline (official ARTEX only) |
 
 ## task-goals
 
@@ -469,7 +470,7 @@ Outbound proxy pool entries.
 | Action | Route | Notes |
 | --- | --- | --- |
 | `activate` | `POST /proxy-pool/{id}/activate` | Make this the active proxy |
-| `check` | `POST /proxy-pool/{id}/check` | Probe the proxy |
+| `check` | `POST /proxy-pool/{id}/check` | Probe the proxy (official ARTEX only) |
 
 ## intercept-rules
 

@@ -29,7 +29,7 @@ from .errors import ArtexError
 CONFIG_VERSION = 2
 DEFAULT_PROFILE = "default"
 #: What a profile may remember besides the address and the session token.
-PROFILE_KEYS = ("url", "token", "username", "insecure", "ca_bundle")
+PROFILE_KEYS = ("url", "token", "username", "insecure", "ca_bundle", "flavor")
 
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
@@ -140,6 +140,8 @@ def describe(config: dict[str, Any], name: str) -> dict[str, Any]:
         "username": profile.get("username", ""),
         "logged_in": bool(profile.get("token")),
     }
+    if profile.get("flavor"):
+        row["flavor"] = profile["flavor"]
     if profile.get("insecure"):
         row["insecure"] = True
     if profile.get("ca_bundle"):

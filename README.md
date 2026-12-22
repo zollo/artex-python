@@ -9,6 +9,8 @@ serves under `/api`.
 - Create, read, update and delete for 25 resources, from tasks and findings to LLM
   profiles and traffic rules
 - `artex-cli`, a command line tool generated from the same resource table as the library
+- Works with official ARTEX and with the [ARTEX070](https://github.com/linminer/ARTEX070)
+  distribution, and tells the two apart by itself
 - Profiles for several ARTEX instances, a setup wizard, and `sync` to copy settings from
   one instance to another
 
@@ -110,7 +112,7 @@ except NotFoundError as err:
     print(err.status, err.message)  # 404 task not found
 ```
 
-`ArtexClient.from_env()` reads `ARTEX_URL` and `ARTEX_TOKEN`. Pass `verify=False` or
+`ArtexClient.from_env()` reads `ARTEX_URL`, `ARTEX_TOKEN` and `ARTEX_FLAVOR`. Pass `verify=False` or
 `verify="/path/to/ca.pem"` for a panel behind a private certificate.
 
 ### Resources
