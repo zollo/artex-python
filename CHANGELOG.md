@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/zollo/artex-python/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* support the ARTEX070 distribution alongside official ARTEX ([#14](https://github.com/zollo/artex-python/issues/14)) ([f309861](https://github.com/zollo/artex-python/commit/f3098614b74e757eb5dbaf107c1c4a3b741c91f5))
+
 ## [0.2.0](https://github.com/zollo/artex-python/compare/v0.1.0...v0.2.0) (2026-12-21)
 
 
