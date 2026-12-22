@@ -16,6 +16,7 @@ from artex_client import (
     RateLimitError,
     Response,
     ServerError,
+    UnsupportedOperationError,
 )
 
 
@@ -66,11 +67,46 @@ def test_query_parameters(fake, client):
 def test_login_keeps_the_token(fake):
     fake.add("POST", "/auth/login", {"token": "jwt-1"})
     fake.add("GET", "/me", {"username": "ARTEX"})
+    fake.add("GET", "/auth/status", {"initialized": True})
     client = ArtexClient(fake.url, trust_env=False)
     assert client.login("ARTEX", "pw") == "jwt-1"
     assert fake.last.json == {"username": "ARTEX", "password": "pw"}
     client.me()
+    assert fake.last.path == "/api/me"
     assert fake.last.headers["authorization"] == "Bearer jwt-1"
+
+
+def test_flavor_is_detected_once_from_auth_status(fake):
+    fake.add("GET", "/auth/status", {"initialized": True, "sso_enabled": False, "sso_enforced": False})
+    fake.add("GET", "/auth/me", {"username": "joe", "role": "operator"})
+    client = ArtexClient(fake.url, token="t", trust_env=False)
+    assert client.flavor == "artex070"
+    assert client.me() == {"username": "joe", "role": "operator"}
+    assert client.flavor == "artex070"
+    assert len(fake.sent("GET", "/auth/status")) == 1
+
+
+def test_a_given_flavor_is_not_asked_of_the_server(fake, monkeypatch):
+    fake.add("GET", "/auth/me", {"username": "joe"})
+    client = ArtexClient(fake.url, token="t", trust_env=False, flavor="artex070")
+    client.me()
+    assert [r.path for r in fake.requests] == ["/api/auth/me"]
+    client.flavor = "official"
+    assert client.flavor == "official"
+    with pytest.raises(ValueError, match="flavor must be one of"):
+        ArtexClient(fake.url, flavor="other")
+    with pytest.raises(ValueError, match="flavor must be one of"):
+        client.flavor = "other"
+    monkeypatch.setenv("ARTEX_URL", fake.url)
+    monkeypatch.setenv("ARTEX_FLAVOR", "artex070")
+    assert ArtexClient.from_env(trust_env=False).flavor == "artex070"
+
+
+def test_an_action_of_the_other_flavor_fails_before_any_request(fake):
+    client = ArtexClient(fake.url, token="t", trust_env=False, flavor="artex070")
+    with pytest.raises(UnsupportedOperationError, match="clear-timeout is only available on official ARTEX"):
+        client.tasks.action("clear-timeout", 7)
+    assert fake.requests == []
 
 
 def test_logout_drops_the_token_even_when_the_server_refuses(fake, client):

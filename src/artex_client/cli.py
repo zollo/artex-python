@@ -22,7 +22,7 @@ from ._version import __version__
 from .client import DEFAULT_URL, ArtexClient, Response
 from .errors import APIError, ArtexConnectionError, ArtexError
 from .profiles import config_path, load_config, save_config
-from .resources import SPECS, Assets, ResourceSpec
+from .resources import FLAVOR_NAMES, FLAVORS, SPECS, Assets, ResourceSpec
 
 DEFAULT_USERNAME = "ARTEX"
 EXIT_API, EXIT_USAGE, EXIT_CONNECTION = 1, 2, 3
@@ -172,6 +172,12 @@ def profile_client(args: argparse.Namespace, profile: dict[str, Any], *, overrid
     if not token and profile.get("token") and url.rstrip("/") == saved_url.rstrip("/"):
         # A saved token belongs to the server it was issued by; never send it elsewhere.
         token = profile["token"]
+    flavor = (args.flavor or os.environ.get("ARTEX_FLAVOR") or None) if overrides else None
+    if flavor and flavor not in FLAVORS:
+        raise UsageError(f"ARTEX_FLAVOR must be one of {', '.join(FLAVORS)}, got {flavor!r}")
+    if not flavor and profile.get("flavor") in FLAVORS and url.rstrip("/") == saved_url.rstrip("/"):
+        # Like the token, a remembered flavor is a fact about one server.
+        flavor = profile["flavor"]
     ca_bundle = args.ca_bundle or profile.get("ca_bundle")
     verify: bool | str = True
     if args.insecure or (profile.get("insecure") and not args.ca_bundle):
@@ -179,7 +185,7 @@ def profile_client(args: argparse.Namespace, profile: dict[str, Any], *, overrid
     elif ca_bundle:
         verify = ca_bundle
     try:
-        return ArtexClient(url, token=token, timeout=args.timeout, verify=verify)
+        return ArtexClient(url, token=token, timeout=args.timeout, verify=verify, flavor=flavor)
     except OSError as exc:
         if not ca_bundle:
             raise
@@ -211,6 +217,8 @@ def save_session(args: argparse.Namespace, client: ArtexClient, username: str | 
     config = load_config()
     name = selected_profile(args, config)
     values: dict[str, Any] = {"url": client.base_url, "token": client.token, **tls_options(args)}
+    with contextlib.suppress(ArtexError):  # the login worked; not knowing the flavor must not undo it
+        values["flavor"] = client.flavor
     if username:
         values["username"] = username
     profiles.set_profile(config, name, values)
@@ -326,16 +334,23 @@ def setup_profile(args: argparse.Namespace, config: dict[str, Any]) -> str:
     ca_bundle = None if insecure else args.ca_bundle or saved.get("ca_bundle")
 
     try:
-        client = ArtexClient(url, timeout=args.timeout, verify=False if insecure else ca_bundle or True)
+        client = ArtexClient(
+            url, timeout=args.timeout, verify=False if insecure else ca_bundle or True, flavor=args.flavor
+        )
     except OSError as exc:
         raise UsageError(f"cannot read {ca_bundle}: {exc.strerror or exc}") from exc
     values["url"] = client.base_url
+    values["flavor"] = None  # forget what was remembered about another server
     reachable = True
     try:
         health = client.health()
         build = health.get("build") if isinstance(health, dict) else None
         version = build.get("version") if isinstance(build, dict) else None
-        print(f"  Reached ARTEX{f' {version}' if version else ''} at {client.base_url}.", file=sys.stderr)
+        kind = "ARTEX"
+        with contextlib.suppress(ArtexError):  # reachable is enough; the flavor is asked again when needed
+            values["flavor"] = client.flavor
+            kind = FLAVOR_NAMES[client.flavor]
+        print(f"  Reached {kind}{f' {version}' if version else ''} at {client.base_url}.", file=sys.stderr)
     except ArtexError as exc:
         reachable = False
         print(f"  Could not reach {client.base_url}: {exc}", file=sys.stderr)
@@ -474,6 +489,7 @@ def _split(values: Sequence[str] | None) -> list[str]:
 
 def cmd_status(client: ArtexClient, args: argparse.Namespace) -> Any:
     info: dict[str, Any] = {"url": client.base_url, "health": client.health(), "auth": client.auth_status()}
+    info["flavor"] = client.flavor
     info["authenticated"] = False
     if client.token:
         try:
@@ -649,7 +665,10 @@ def _add_resource_parser(sub: argparse._SubParsersAction, spec: ResourceSpec) ->
         if spec.name != "assets":
             _add_body_options(op)
     if spec.actions:
-        lines = "\n".join(f"  {name:<14} {action.help}" for name, action in spec.actions.items())
+        lines = "\n".join(
+            f"  {name:<14} {action.help}" + (f" ({FLAVOR_NAMES[action.only]} only)" if action.only else "")
+            for name, action in spec.actions.items()
+        )
         op = ops.add_parser(
             "action",
             help="Run another operation: " + ", ".join(spec.actions),
@@ -668,7 +687,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="artex-cli",
         description="Command line client for the ARTEX penetration testing platform.",
-        epilog="Environment: ARTEX_PROFILE, ARTEX_URL, ARTEX_TOKEN, ARTEX_PASSWORD, ARTEX_CONFIG.",
+        epilog=(
+            "Environment: ARTEX_PROFILE, ARTEX_URL, ARTEX_TOKEN, ARTEX_FLAVOR, ARTEX_PASSWORD, ARTEX_CONFIG."
+        ),
     )
     parser.add_argument("--version", action="version", version=f"artex-cli {__version__}")
     parser.add_argument(
@@ -677,6 +698,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--url", help=f"server address (default: the profile's, then {DEFAULT_URL})")
     parser.add_argument("--token", help="session token (default: ARTEX_TOKEN, then the profile's)")
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds to wait for a response")
+    parser.add_argument(
+        "--flavor",
+        choices=FLAVORS,
+        help="which ARTEX the server is (default: ARTEX_FLAVOR, then the profile's, then ask the server)",
+    )
     parser.add_argument("--insecure", action="store_true", help="do not verify the TLS certificate")
     parser.add_argument("--ca-bundle", metavar="FILE", help="CA bundle to verify the server with")
     parser.add_argument("-o", "--output", choices=("json", "table"), default="json", help="output format")

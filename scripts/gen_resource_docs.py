@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from artex_client.resources import SPECS, ResourceSpec  # noqa: E402
+from artex_client.resources import FLAVOR_NAMES, SPECS, ResourceSpec  # noqa: E402
 
 TARGET = ROOT / "docs" / "reference" / "resource-table.md"
 
@@ -50,7 +50,8 @@ This page is generated from `artex_client.resources.SPECS` by
 
 Every resource the library and `artex-cli` know, with the API route behind each
 operation. Paths are relative to `/api`. `{id}` is the entry's id, and `{task}` or
-`{agent}` is the id of the owner of a nested resource.
+`{agent}` is the id of the owner of a nested resource. An action marked "only" exists on
+one [server flavor](../guides/server-flavors.md).
 
 """
 
@@ -100,7 +101,8 @@ def render() -> str:
         if spec.actions:
             out.append("\n| Action | Route | Notes |\n| --- | --- | --- |\n")
             for name, action in spec.actions.items():
-                out.append(f"| `{name}` | `{action.method} {action.path}` | {cell(action.help)} |\n")
+                note = cell(action.help) + (f" ({FLAVOR_NAMES[action.only]} only)" if action.only else "")
+                out.append(f"| `{name}` | `{action.method} {action.path}` | {note} |\n")
     return "".join(out)
 
 

@@ -129,7 +129,7 @@ def test_login_remembers_the_username_of_the_profile(fake, monkeypatch):
     two_profiles(fake)
     monkeypatch.setenv("ARTEX_PASSWORD", "pw")
     assert cli.main(["login"]) == 0
-    assert fake.last.json == {"username": "joe", "password": "pw"}
+    assert fake.sent("POST", "/auth/login")[-1].json == {"username": "joe", "password": "pw"}
 
 
 def test_logout_only_touches_its_own_profile(fake):

@@ -30,6 +30,13 @@ if TYPE_CHECKING:
 
 ID = str | int
 
+#: The server flavors the client knows. ``OFFICIAL`` is upstream ARTEX
+#: (BaaRai/artex) and ``ARTEX070`` the ARTEX070 distribution (linminer/ARTEX070).
+OFFICIAL = "official"
+ARTEX070 = "artex070"
+FLAVORS = (OFFICIAL, ARTEX070)
+FLAVOR_NAMES = {OFFICIAL: "official ARTEX", ARTEX070: "ARTEX070"}
+
 
 @dataclass(frozen=True, slots=True)
 class Action:
@@ -39,6 +46,7 @@ class Action:
     path: str
     help: str = ""
     needs_id: bool = True
+    only: str | None = None  # the one server flavor that has this route; None: all of them
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +113,9 @@ _SPEC_LIST: tuple[ResourceSpec, ...] = (
             "coverage": Action("GET", "/tasks/{id}/coverage", "Asset coverage estimate"),
             "egress": Action("GET", "/tasks/{id}/egress", "Sandbox egress allowlist and decisions"),
             "lessons": Action("GET", "/tasks/{id}/lessons", "Lessons extracted from the task"),
-            "clear-timeout": Action("DELETE", "/tasks/{id}/timeout", "Remove the task deadline"),
+            "clear-timeout": Action(
+                "DELETE", "/tasks/{id}/timeout", "Remove the task deadline", only=OFFICIAL
+            ),
         },
     ),
     ResourceSpec(
@@ -311,7 +321,7 @@ _SPEC_LIST: tuple[ResourceSpec, ...] = (
         list_key="entries",
         actions={
             "activate": Action("POST", "/proxy-pool/{id}/activate", "Make this the active proxy"),
-            "check": Action("POST", "/proxy-pool/{id}/check", "Probe the proxy"),
+            "check": Action("POST", "/proxy-pool/{id}/check", "Probe the proxy", only=OFFICIAL),
         },
     ),
     # ---- interception and traffic ----
@@ -490,6 +500,11 @@ class Collection:
         if action is None:
             known = ", ".join(sorted(self.spec.actions)) or "none"
             raise UnsupportedOperationError(f"{self.spec.name} has no action {name!r} (known: {known})")
+        if action.only and self._client.flavor != action.only:
+            raise UnsupportedOperationError(
+                f"{self.spec.name} {name} is only available on {FLAVOR_NAMES[action.only]}; "
+                f"this server is {FLAVOR_NAMES[self._client.flavor]}"
+            )
         path = self._path(action.path, id)
         body = _body(data, fields)
         if action.method == "GET":

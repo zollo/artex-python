@@ -19,6 +19,7 @@ The first source that has a value wins.
 | Server address | `--url` | `ARTEX_URL` | The profile | `http://127.0.0.1:8787` |
 | Session token | `--token` | `ARTEX_TOKEN` | The profile, if it is for this server | none |
 | Password (`login`, `init`) | `--password-stdin` | `ARTEX_PASSWORD` | Prompt | |
+| Server flavor | `--flavor` | `ARTEX_FLAVOR` | The profile, if it is for this server | Ask the server |
 | TLS verification | `--insecure`, `--ca-bundle` | The profile | On | |
 
 ## Environment variables
@@ -28,6 +29,7 @@ The first source that has a value wins.
 | `ARTEX_PROFILE` | Profile to use instead of the active one. |
 | `ARTEX_URL` | Server address. |
 | `ARTEX_TOKEN` | Session token. |
+| `ARTEX_FLAVOR` | `official` or `artex070`. See [Server flavors](../guides/server-flavors.md). |
 | `ARTEX_PASSWORD` | Password for `login` and `init`, instead of the prompt. |
 | `ARTEX_CONFIG` | Path of the config file. |
 | `XDG_CONFIG_HOME` | Base directory of the config file when `ARTEX_CONFIG` is not set. |
