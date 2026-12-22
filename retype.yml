@@ -5,7 +5,7 @@ url: zollo.github.io/artex-python
 
 branding:
   title: artex-client
-  label: v0.2.0 # x-release-please-version
+  label: v0.3.0 # x-release-please-version
 
 meta:
   title: " | artex-client"
