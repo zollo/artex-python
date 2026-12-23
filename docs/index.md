@@ -12,7 +12,7 @@ serves under `/api`.
 
 - **Python 3.12, 3.13 and 3.14**, with type hints throughout.
 - **No dependencies** outside the standard library.
-- **25 resources** with create, read, update and delete, from tasks and findings to LLM
+- **32 resources** with create, read, update and delete, from tasks and findings to LLM
   profiles and traffic rules.
 - **`artex-cli`**, a command line tool generated from the same resource table as the library.
 

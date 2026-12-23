@@ -6,7 +6,7 @@ serves under `/api`.
 
 - Python 3.12, 3.13 and 3.14
 - No dependencies outside the standard library
-- Create, read, update and delete for 25 resources, from tasks and findings to LLM
+- Create, read, update and delete for 32 resources, from tasks and findings to LLM
   profiles and traffic rules
 - `artex-cli`, a command line tool generated from the same resource table as the library
 - Works with official ARTEX and with the [ARTEX070](https://github.com/linminer/ARTEX070)

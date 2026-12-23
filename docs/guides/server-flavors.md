@@ -49,8 +49,9 @@ client.flavor  # "artex070", without asking the server
 | `client.me()`, the user in `artex-cli status` | `GET /api/me`: `id`, `username`, `auth_method`, `issued_at`, `expires_at` | `GET /api/auth/me`: `id`, `username`, `display_name`, `email`, `role` |
 | `tasks action clear-timeout` | yes | no |
 | `proxy-pool action check` | yes | no |
+| Retests, WAFIR rules, clusters, attack paths, users, backups, SSO | no | yes, see [ARTEX070 features](../resources/artex070.md) |
 
-An action the server does not have fails before any request is sent:
+An action or resource the server does not have fails before any request is sent:
 
 ```text
 artex-cli: tasks clear-timeout is only available on official ARTEX; this server is ARTEX070
@@ -63,9 +64,4 @@ In Python it raises `UnsupportedOperationError`.
 - ARTEX070 has several users, each `operator` or `manager`. User administration, SSO
   settings and LLM record reclaim need `manager`; an `operator` gets a 403 (`ForbiddenError`).
 - Session tokens last 7 days and cannot be renewed. Log in again after a 401.
-- Routes that only ARTEX070 has, such as the retest queue, WAFIR rules and clusters, have no
-  resource in the client yet. Reach them with `client.request()` or `artex-cli api`:
-
-```bash
-artex-cli api GET /exploration/retests -p page=1 -p limit=50
-```
+- The features only ARTEX070 has are on their own page: [ARTEX070 features](../resources/artex070.md).

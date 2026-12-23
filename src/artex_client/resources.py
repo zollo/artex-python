@@ -47,6 +47,12 @@ class Action:
     help: str = ""
     needs_id: bool = True
     only: str | None = None  # the one server flavor that has this route; None: all of them
+    query: bool = False  # the route reads its fields from the query string, whatever the method
+
+
+def _fork(method: str, path: str, help: str = "", needs_id: bool = True) -> Action:
+    """An action that only ARTEX070 has."""
+    return Action(method, path, help, needs_id, only=ARTEX070)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +78,7 @@ class ResourceSpec:
     update_style: str = "partial"  # "partial" | "replace" | "upsert"
     delete: str | None = "DELETE"
     actions: Mapping[str, Action] = field(default_factory=dict)
+    only: str | None = None  # the one server flavor that has this resource; None: all of them
 
     @property
     def operations(self) -> tuple[str, ...]:
@@ -219,7 +226,181 @@ _SPEC_LIST: tuple[ResourceSpec, ...] = (
             "bulk-status": Action(
                 "POST", "/exploration/findings/bulk-status", '{"ids": [...], "status": "..."}', needs_id=False
             ),
+            "bulk-delete": _fork(
+                "POST", "/exploration/findings/bulk-delete", '{"ids": [...]}', needs_id=False
+            ),
+            "bulk-affected-party": _fork(
+                "POST",
+                "/exploration/findings/bulk-affected-party",
+                '{"ids": [...], "affected_party": "self|external|unknown"}',
+                needs_id=False,
+            ),
+            "dedupe": _fork(
+                "POST", "/exploration/findings/dedupe", "Merge duplicate findings", needs_id=False
+            ),
+            "remediation": _fork(
+                "GET", "/exploration/findings/remediation", "Remediation worklist", needs_id=False
+            ),
+            "retest-chain": _fork(
+                "POST",
+                "/exploration/findings/{id}/retest-chain",
+                "Retest the finding after the findings its credential came from",
+            ),
+            "attack-path": _fork(
+                "GET", "/exploration/findings/{id}/attack-path", "Attack path to the finding"
+            ),
+            "cluster": _fork(
+                "GET", "/exploration/findings/{id}/cluster", "Root-cause cluster of the finding"
+            ),
+            "wafir": _fork("GET", "/exploration/findings/{id}/wafir", "WAFIR rules of the finding"),
+            "generate-wafir": _fork(
+                "POST", "/exploration/findings/{id}/wafir", "Synthesize a WAFIR rule for the finding"
+            ),
+            "skills": _fork("GET", "/exploration/findings/{id}/skills", "Skills used to reach the finding"),
         },
+    ),
+    # ---- ARTEX070: retests, WAFIR, clusters, attack paths ----
+    ResourceSpec(
+        name="retests",
+        help="Retest queue: every retest, paged, with the queue state",
+        path="/exploration/retests",
+        get=None,
+        create=None,
+        update=None,
+        delete=None,
+        only=ARTEX070,
+        actions={
+            "pause": Action("POST", "/exploration/retests/pause", "Pause the queue", needs_id=False),
+            "resume": Action("POST", "/exploration/retests/resume", "Resume the queue", needs_id=False),
+            "cancel-pending": Action(
+                "POST",
+                "/exploration/retests/cancel-pending",
+                "Cancel the retests not started yet",
+                needs_id=False,
+            ),
+            "resolve": Action(
+                "POST",
+                "/exploration/findings/retests/resolve",
+                'Find the findings named in a text: {"text": "..."}',
+                needs_id=False,
+            ),
+        },
+    ),
+    ResourceSpec(
+        name="retest-batches",
+        help='Retest batches; create with {"finding_ids": [...], "notes": "..."}',
+        path="/exploration/retests/batches",
+        list_key="batches",
+        create_path="/exploration/findings/retests/batch",
+        update=None,
+        only=ARTEX070,
+    ),
+    ResourceSpec(
+        name="wafir",
+        help="WAFIR rules: signed WAF rules derived from proven findings",
+        path="/exploration/wafir",
+        list_key="rules",
+        create=None,
+        update=None,
+        delete=None,
+        only=ARTEX070,
+        actions={
+            "generate": Action(
+                "POST",
+                "/exploration/wafir/generate",
+                "Generate rules for the eligible findings (limit=N)",
+                needs_id=False,
+                query=True,
+            ),
+        },
+    ),
+    ResourceSpec(
+        name="clusters",
+        help="Root-cause clusters of findings; update the status to confirm or dismiss one",
+        path="/exploration/clusters",
+        list_key="clusters",
+        create=None,
+        delete=None,
+        only=ARTEX070,
+        actions={
+            "generate": Action(
+                "POST",
+                "/exploration/findings/cluster",
+                "Run a clustering pass (company_id=N)",
+                needs_id=False,
+                query=True,
+            ),
+            "synthesize": Action(
+                "POST", "/exploration/clusters/{id}/synthesize", "Write the root-cause report of a cluster"
+            ),
+        },
+    ),
+    ResourceSpec(
+        name="attack-paths",
+        help="Attack paths across findings, and the judged links between them",
+        path="/exploration/attack-path/paths",
+        get=None,
+        create=None,
+        update=None,
+        delete=None,
+        only=ARTEX070,
+        actions={
+            "infer": Action(
+                "POST", "/exploration/attack-path/infer", "Link findings by heuristics", needs_id=False
+            ),
+            "infer-llm": Action(
+                "POST",
+                "/exploration/attack-path/infer-llm",
+                "Link findings with an LLM (limit=N, profile_id=N)",
+                needs_id=False,
+                query=True,
+            ),
+            "eval": Action(
+                "POST",
+                "/exploration/attack-path/eval",
+                "Grade LLM backends on labeled chains",
+                needs_id=False,
+            ),
+            "adjudications": Action(
+                "GET", "/exploration/edges/adjudications", "Verdicts on the links", needs_id=False
+            ),
+            "adjudicate": Action(
+                "POST",
+                "/exploration/edges/adjudicate",
+                "Judge the heuristic links (limit=N, profile_id=N)",
+                needs_id=False,
+                query=True,
+            ),
+            "adjudicate-eval": Action(
+                "POST",
+                "/exploration/edges/adjudicate/eval",
+                "Grade LLM backends on labeled links",
+                needs_id=False,
+            ),
+        },
+    ),
+    # ---- ARTEX070: users ----
+    ResourceSpec(
+        name="users",
+        help="Users and their roles (needs the manager role)",
+        path="/users",
+        list_key="users",
+        delete=None,
+        only=ARTEX070,
+        actions={
+            "set-password": Action("POST", "/users/{id}/password", '{"password": "..."}'),
+        },
+    ),
+    ResourceSpec(
+        name="user-sessions",
+        help="Sessions of one user; delete one to revoke it (needs the manager role)",
+        path="/users/{user}/sessions",
+        parent="user",
+        list_key="sessions",
+        item_path="/users/{user}/sessions/{id}",
+        create=None,
+        update=None,
+        only=ARTEX070,
     ),
     # ---- conversations and agents ----
     ResourceSpec(
@@ -231,6 +412,9 @@ _SPEC_LIST: tuple[ResourceSpec, ...] = (
             "send": Action("POST", "/conversations/{id}/messages", '{"message": "...", "attachments": []}'),
             "messages": Action("GET", "/conversations/{id}/messages", "Messages since a cursor"),
             "stop": Action("POST", "/conversations/{id}/stop", "Stop the running turn"),
+            "retest-finding": _fork(
+                "GET", "/conversations/{id}/retest-finding", "The finding a retest conversation is about"
+            ),
         },
     ),
     ResourceSpec(
@@ -408,6 +592,14 @@ class Collection:
     def _item_template(self) -> str:
         return self.spec.item_path or f"{self.spec.path}/{{id}}"
 
+    def _check_flavor(self, only: str | None, what: str) -> None:
+        """Refuse, before any request, what the server's flavor does not have."""
+        if only and self._client.flavor != only:
+            raise UnsupportedOperationError(
+                f"{what} is only available on {FLAVOR_NAMES[only]}; "
+                f"this server is {FLAVOR_NAMES[self._client.flavor]}"
+            )
+
     def _unsupported(self, operation: str) -> UnsupportedOperationError:
         return UnsupportedOperationError(
             f"{self.spec.name} cannot be {operation} through the ARTEX API "
@@ -418,6 +610,7 @@ class Collection:
 
     def list_raw(self, **params: Any) -> Any:
         """The list response exactly as the server sent it, envelope included."""
+        self._check_flavor(self.spec.only, self.spec.name)
         return self._client.request("GET", self._path(self.spec.path), params=params)
 
     def list(self, **params: Any) -> Any:
@@ -434,6 +627,7 @@ class Collection:
 
     def get(self, id: ID, **params: Any) -> Any:
         """Fetch one entry by id."""
+        self._check_flavor(self.spec.only, self.spec.name)
         if self.spec.get == "item":
             return self._client.request("GET", self._path(self._item_template, id), params=params)
         if self.spec.get == "list":
@@ -456,6 +650,7 @@ class Collection:
         """Create an entry from a mapping, keyword fields, or both."""
         if not self.spec.create:
             raise self._unsupported("created")
+        self._check_flavor(self.spec.only, self.spec.name)
         path = self._path(self.spec.create_path or self.spec.path)
         return self._client.request(self.spec.create, path, json=_body(data, fields))
 
@@ -471,6 +666,7 @@ class Collection:
         spec = self.spec
         if not spec.update:
             raise self._unsupported("updated")
+        self._check_flavor(self.spec.only, self.spec.name)
         body = _body(data, fields)
         if merge is None:
             merge = spec.update_style in ("replace", "upsert")
@@ -486,6 +682,7 @@ class Collection:
         """Delete an entry. Options, where the route takes any, go in the body."""
         if not self.spec.delete:
             raise self._unsupported("deleted")
+        self._check_flavor(self.spec.only, self.spec.name)
         body = _body(data, options)
         return self._client.request(self.spec.delete, self._path(self._item_template, id), json=body or None)
 
@@ -500,15 +697,12 @@ class Collection:
         if action is None:
             known = ", ".join(sorted(self.spec.actions)) or "none"
             raise UnsupportedOperationError(f"{self.spec.name} has no action {name!r} (known: {known})")
-        if action.only and self._client.flavor != action.only:
-            raise UnsupportedOperationError(
-                f"{self.spec.name} {name} is only available on {FLAVOR_NAMES[action.only]}; "
-                f"this server is {FLAVOR_NAMES[self._client.flavor]}"
-            )
+        self._check_flavor(self.spec.only, self.spec.name)
+        self._check_flavor(action.only, f"{self.spec.name} {name}")
         path = self._path(action.path, id)
         body = _body(data, fields)
-        if action.method == "GET":
-            return self._client.request("GET", path, params=body)
+        if action.method == "GET" or action.query:
+            return self._client.request(action.method, path, params=body)
         return self._client.request(action.method, path, json=body or None)
 
 
@@ -734,6 +928,64 @@ class Findings(Collection):
         response: Response = self._client.request("GET", f"{self.spec.path}/export", params=params, raw=True)
         return response
 
+    def import_files(self, files: list[Any], company_id: ID | None = None) -> Any:
+        """Import findings from Markdown exports (ARTEX070).
+
+        Each entry of ``files`` is a path on disk or a ``(filename, content)``
+        pair. WAFIR rules that travel with a finding are imported with it.
+        """
+        self._check_flavor(ARTEX070, "findings import")
+        return self._client.upload(f"{self.spec.path}/import", files, params={"company_id": company_id})
+
+    def retest_chain(self, id: ID, notes: str = "") -> Any:
+        """Retest a finding after the findings its credential came from (ARTEX070)."""
+        return self.action("retest-chain", id, notes=notes)
+
+    def bulk_delete(self, ids: list[ID]) -> Any:
+        """Delete several findings at once (ARTEX070)."""
+        return self.action("bulk-delete", ids=[int(i) for i in ids])
+
+    def set_affected_party(self, ids: list[ID], affected_party: str) -> Any:
+        """Mark findings as affecting ``self``, ``external`` or ``unknown`` (ARTEX070)."""
+        return self.action("bulk-affected-party", ids=[int(i) for i in ids], affected_party=affected_party)
+
+    def wafir(self, id: ID) -> Any:
+        """The WAFIR rules of a finding (ARTEX070)."""
+        return self.action("wafir", id)
+
+    def generate_wafir(self, id: ID) -> Any:
+        """Synthesize a WAFIR rule for a finding (ARTEX070)."""
+        return self.action("generate-wafir", id)
+
+
+class Retests(Collection):
+    """The retest queue of ARTEX070."""
+
+    def pause(self) -> Any:
+        return self.action("pause")
+
+    def resume(self) -> Any:
+        return self.action("resume")
+
+    def cancel_pending(self) -> Any:
+        return self.action("cancel-pending")
+
+    def start_batch(self, finding_ids: list[ID], notes: str = "") -> Any:
+        """Queue retests for several findings as one tracked batch."""
+        batches = self._client.collection("retest-batches")
+        return batches.create(finding_ids=[int(i) for i in finding_ids], notes=notes)
+
+
+class Users(Collection):
+    """Users of ARTEX070. Every call needs the ``manager`` role."""
+
+    def set_password(self, id: ID, password: str) -> Any:
+        return self.action("set-password", id, password=password)
+
+    def sessions(self, user_id: ID) -> Collection:
+        """The sessions of one user: ``list()`` them, ``delete(sid)`` to revoke one."""
+        return Collection(self._client, SPECS["user-sessions"], user_id)
+
 
 class Conversations(Collection):
     def send(self, id: ID, message: str, attachments: list[Any] | None = None) -> Any:
@@ -798,6 +1050,73 @@ class Settings:
     def update(self, data: Mapping[str, Any] | None = None, /, **fields: Any) -> dict[str, Any]:
         """Change the given settings and leave the rest as they are."""
         return self._client.put("/settings", _body(data, fields))
+
+
+class _Artex070Only:
+    """Base of the ARTEX070 features that are not lists of entries."""
+
+    name = ""
+
+    def __init__(self, client: ArtexClient) -> None:
+        self._client = client
+
+    def _check(self) -> None:
+        if self._client.flavor != ARTEX070:
+            raise UnsupportedOperationError(
+                f"{self.name} is only available on {FLAVOR_NAMES[ARTEX070]}; "
+                f"this server is {FLAVOR_NAMES[self._client.flavor]}"
+            )
+
+
+class Backups(_Artex070Only):
+    """Database backups of ARTEX070: start one, wait for it, download it, restore one."""
+
+    name = "backups"
+
+    def start(self) -> dict[str, Any]:
+        """Start an export. Returns the job; poll :meth:`status` until ``state`` is ``ready``."""
+        self._check()
+        return self._client.post("/db-backups")
+
+    def status(self, id: ID) -> dict[str, Any]:
+        self._check()
+        return self._client.get(f"/db-backups/{quote(str(id), safe='')}")
+
+    def download(self, id: ID) -> bytes:
+        """The dump of a job that is ``ready``."""
+        self._check()
+        response: Response = self._client.request(
+            "GET", f"/db-backups/{quote(str(id), safe='')}/download", raw=True
+        )
+        return response.content
+
+    def restore(self, file: Any) -> dict[str, Any]:
+        """Restore the database from a dump. This replaces the server's data.
+
+        ``file`` is a path on disk or a ``(filename, content)`` pair.
+        """
+        self._check()
+        return self._client.upload("/db-backups/restore", [file])
+
+
+class SSO(_Artex070Only):
+    """The single sign-on (OIDC) settings of ARTEX070. Needs the ``manager`` role."""
+
+    name = "sso"
+
+    def get(self) -> dict[str, Any]:
+        self._check()
+        return self._client.get("/settings/oidc")
+
+    def update(self, data: Mapping[str, Any] | None = None, /, **fields: Any) -> dict[str, Any]:
+        """Change ``enabled``, ``enforce``, ``tenant_id``, ``client_id`` or ``client_secret``."""
+        self._check()
+        return self._client.put("/settings/oidc", _body(data, fields))
+
+    def test(self) -> dict[str, Any]:
+        """Check that the saved provider answers."""
+        self._check()
+        return self._client.post("/settings/oidc/test", {})
 
 
 class Workspace:

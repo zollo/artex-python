@@ -26,6 +26,7 @@ NESTED = {
     "task-credentials": "client.tasks.credentials(task_id)",
     "task-intercept-rules": "client.tasks.intercept_rules(task_id)",
     "agent-triggers": "client.agents.triggers(agent_key)",
+    "user-sessions": "client.users.sessions(user_id)",
 }
 
 UPDATE_STYLES = {
@@ -49,8 +50,8 @@ This page is generated from `artex_client.resources.SPECS` by
 !!!
 
 Every resource the library and `artex-cli` know, with the API route behind each
-operation. Paths are relative to `/api`. `{id}` is the entry's id, and `{task}` or
-`{agent}` is the id of the owner of a nested resource. An action marked "only" exists on
+operation. Paths are relative to `/api`. `{id}` is the entry's id, and `{task}`,
+`{agent}` or `{user}` is the id of the owner of a nested resource. An action marked "only" exists on
 one [server flavor](../guides/server-flavors.md).
 
 """
@@ -86,9 +87,12 @@ def render() -> str:
     out.append("| Resource | Python | Operations |\n| --- | --- | --- |\n")
     for spec in SPECS.values():
         anchor = spec.name
-        out.append(f"| [`{spec.name}`](#{anchor}) | `{accessor(spec)}` | {', '.join(spec.operations)} |\n")
+        ops = ", ".join(spec.operations) + (f" ({FLAVOR_NAMES[spec.only]} only)" if spec.only else "")
+        out.append(f"| [`{spec.name}`](#{anchor}) | `{accessor(spec)}` | {ops} |\n")
     for spec in SPECS.values():
         out.append(f"\n## {spec.name}\n\n{spec.help}.\n\n")
+        if spec.only:
+            out.append(f"- Server: {FLAVOR_NAMES[spec.only]} only\n")
         out.append(f"- Python: `{accessor(spec)}`\n")
         cli = f"artex-cli {spec.name}" + (f" --{spec.parent} ID" if spec.parent else "")
         out.append(f"- Command line: `{cli}`\n")

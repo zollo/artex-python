@@ -12,8 +12,8 @@ This page is generated from `artex_client.resources.SPECS` by
 !!!
 
 Every resource the library and `artex-cli` know, with the API route behind each
-operation. Paths are relative to `/api`. `{id}` is the entry's id, and `{task}` or
-`{agent}` is the id of the owner of a nested resource. An action marked "only" exists on
+operation. Paths are relative to `/api`. `{id}` is the entry's id, and `{task}`,
+`{agent}` or `{user}` is the id of the owner of a nested resource. An action marked "only" exists on
 one [server flavor](../guides/server-flavors.md).
 
 | Resource | Python | Operations |
@@ -30,6 +30,13 @@ one [server flavor](../guides/server-flavors.md).
 | [`assets`](#assets) | `client.assets` | list, create, delete |
 | [`companies`](#companies) | `client.companies` | list, get, create, update, delete |
 | [`findings`](#findings) | `client.findings` | list, get, update, delete |
+| [`retests`](#retests) | `client.retests` | list (ARTEX070 only) |
+| [`retest-batches`](#retest-batches) | `client.retest_batches` | list, get, create, delete (ARTEX070 only) |
+| [`wafir`](#wafir) | `client.wafir` | list, get (ARTEX070 only) |
+| [`clusters`](#clusters) | `client.clusters` | list, get, update (ARTEX070 only) |
+| [`attack-paths`](#attack-paths) | `client.attack_paths` | list (ARTEX070 only) |
+| [`users`](#users) | `client.users` | list, get, create, update (ARTEX070 only) |
+| [`user-sessions`](#user-sessions) | `client.users.sessions(user_id)` | list, get, delete (ARTEX070 only) |
 | [`conversations`](#conversations) | `client.conversations` | list, get, create, update, delete |
 | [`agents`](#agents) | `client.agents` | list, get, create, update, delete |
 | [`agent-triggers`](#agent-triggers) | `client.agents.triggers(agent_key)` | list, get, create, update, delete |
@@ -277,6 +284,149 @@ Findings (created by agents; reviewed, edited and deleted here).
 | `traffic` | `GET /exploration/findings/{id}/traffic` | Bound traffic evidence |
 | `stats` | `GET /exploration/findings/stats` | Counts by severity |
 | `bulk-status` | `POST /exploration/findings/bulk-status` | {"ids": [...], "status": "..."} |
+| `bulk-delete` | `POST /exploration/findings/bulk-delete` | {"ids": [...]} (ARTEX070 only) |
+| `bulk-affected-party` | `POST /exploration/findings/bulk-affected-party` | {"ids": [...], "affected_party": "self\|external\|unknown"} (ARTEX070 only) |
+| `dedupe` | `POST /exploration/findings/dedupe` | Merge duplicate findings (ARTEX070 only) |
+| `remediation` | `GET /exploration/findings/remediation` | Remediation worklist (ARTEX070 only) |
+| `retest-chain` | `POST /exploration/findings/{id}/retest-chain` | Retest the finding after the findings its credential came from (ARTEX070 only) |
+| `attack-path` | `GET /exploration/findings/{id}/attack-path` | Attack path to the finding (ARTEX070 only) |
+| `cluster` | `GET /exploration/findings/{id}/cluster` | Root-cause cluster of the finding (ARTEX070 only) |
+| `wafir` | `GET /exploration/findings/{id}/wafir` | WAFIR rules of the finding (ARTEX070 only) |
+| `generate-wafir` | `POST /exploration/findings/{id}/wafir` | Synthesize a WAFIR rule for the finding (ARTEX070 only) |
+| `skills` | `GET /exploration/findings/{id}/skills` | Skills used to reach the finding (ARTEX070 only) |
+
+## retests
+
+Retest queue: every retest, paged, with the queue state.
+
+- Server: ARTEX070 only
+- Python: `client.retests`
+- Command line: `artex-cli retests`
+- Id field: `id`
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /exploration/retests` |
+
+| Action | Route | Notes |
+| --- | --- | --- |
+| `pause` | `POST /exploration/retests/pause` | Pause the queue |
+| `resume` | `POST /exploration/retests/resume` | Resume the queue |
+| `cancel-pending` | `POST /exploration/retests/cancel-pending` | Cancel the retests not started yet |
+| `resolve` | `POST /exploration/findings/retests/resolve` | Find the findings named in a text: {"text": "..."} |
+
+## retest-batches
+
+Retest batches; create with {"finding_ids": [...], "notes": "..."}.
+
+- Server: ARTEX070 only
+- Python: `client.retest_batches`
+- Command line: `artex-cli retest-batches`
+- Id field: `id`
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /exploration/retests/batches` |
+| get | found in the list by `id` |
+| create | `POST /exploration/findings/retests/batch` |
+| delete | `DELETE /exploration/retests/batches/{id}` |
+
+## wafir
+
+WAFIR rules: signed WAF rules derived from proven findings.
+
+- Server: ARTEX070 only
+- Python: `client.wafir`
+- Command line: `artex-cli wafir`
+- Id field: `id`
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /exploration/wafir` |
+| get | found in the list by `id` |
+
+| Action | Route | Notes |
+| --- | --- | --- |
+| `generate` | `POST /exploration/wafir/generate` | Generate rules for the eligible findings (limit=N) |
+
+## clusters
+
+Root-cause clusters of findings; update the status to confirm or dismiss one.
+
+- Server: ARTEX070 only
+- Python: `client.clusters`
+- Command line: `artex-cli clusters`
+- Id field: `id`
+- Update style: partial: only the fields you pass are sent
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /exploration/clusters` |
+| get | found in the list by `id` |
+| update | `PATCH /exploration/clusters/{id}` |
+
+| Action | Route | Notes |
+| --- | --- | --- |
+| `generate` | `POST /exploration/findings/cluster` | Run a clustering pass (company_id=N) |
+| `synthesize` | `POST /exploration/clusters/{id}/synthesize` | Write the root-cause report of a cluster |
+
+## attack-paths
+
+Attack paths across findings, and the judged links between them.
+
+- Server: ARTEX070 only
+- Python: `client.attack_paths`
+- Command line: `artex-cli attack-paths`
+- Id field: `id`
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /exploration/attack-path/paths` |
+
+| Action | Route | Notes |
+| --- | --- | --- |
+| `infer` | `POST /exploration/attack-path/infer` | Link findings by heuristics |
+| `infer-llm` | `POST /exploration/attack-path/infer-llm` | Link findings with an LLM (limit=N, profile_id=N) |
+| `eval` | `POST /exploration/attack-path/eval` | Grade LLM backends on labeled chains |
+| `adjudications` | `GET /exploration/edges/adjudications` | Verdicts on the links |
+| `adjudicate` | `POST /exploration/edges/adjudicate` | Judge the heuristic links (limit=N, profile_id=N) |
+| `adjudicate-eval` | `POST /exploration/edges/adjudicate/eval` | Grade LLM backends on labeled links |
+
+## users
+
+Users and their roles (needs the manager role).
+
+- Server: ARTEX070 only
+- Python: `client.users`
+- Command line: `artex-cli users`
+- Id field: `id`
+- Update style: partial: only the fields you pass are sent
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /users` |
+| get | found in the list by `id` |
+| create | `POST /users` |
+| update | `PATCH /users/{id}` |
+
+| Action | Route | Notes |
+| --- | --- | --- |
+| `set-password` | `POST /users/{id}/password` | {"password": "..."} |
+
+## user-sessions
+
+Sessions of one user; delete one to revoke it (needs the manager role).
+
+- Server: ARTEX070 only
+- Python: `client.users.sessions(user_id)`
+- Command line: `artex-cli user-sessions --user ID`
+- Id field: `id`
+
+| Operation | Route |
+| --- | --- |
+| list | `GET /users/{user}/sessions` |
+| get | found in the list by `id` |
+| delete | `DELETE /users/{user}/sessions/{id}` |
 
 ## conversations
 
@@ -300,6 +450,7 @@ Chat conversations with an agent.
 | `send` | `POST /conversations/{id}/messages` | {"message": "...", "attachments": []} |
 | `messages` | `GET /conversations/{id}/messages` | Messages since a cursor |
 | `stop` | `POST /conversations/{id}/stop` | Stop the running turn |
+| `retest-finding` | `GET /conversations/{id}/retest-finding` | The finding a retest conversation is about (ARTEX070 only) |
 
 ## agents
 
