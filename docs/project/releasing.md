@@ -121,5 +121,12 @@ Release-As: 1.0.0
 - **Settings, Actions, General, Workflow permissions:** turn on *Allow GitHub Actions to
   create and approve pull requests*. Without it the workflow cannot open the release pull
   request.
-- Checks do not start by themselves on a pull request that a workflow opened. If `main`
-  requires checks to pass, close and reopen the release pull request to start them.
+- **Settings, Secrets and variables, Actions:** add a secret named `RELEASE_PLEASE_TOKEN`
+  holding a fine-grained personal access token for this repository with read and write
+  access to *Contents* and *Pull requests*. The release pull request is then opened as the
+  token's owner and its checks start by themselves.
+
+  Without the secret the workflow still works, using its own token, but GitHub holds the
+  checks on each release pull request until someone presses **Approve workflows to run**.
+  When the token expires, release-please fails with an authentication error: replace the
+  secret with a new token.

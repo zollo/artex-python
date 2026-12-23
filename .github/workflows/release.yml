@@ -25,9 +25,15 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      # Pull requests opened with the workflow's own token wait for someone to
+      # press "Approve workflows to run" before their checks start. With a
+      # personal access token in the RELEASE_PLEASE_TOKEN secret, the release
+      # pull request is opened as that token's owner and its checks start by
+      # themselves. Without the secret the workflow's own token is used.
       - id: release
         uses: googleapis/release-please-action@v4
         with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -41,6 +47,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.release-please.outputs.tag_name }}
+      HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +61,9 @@ jobs:
           python -m build
       - name: Attach the package to the release
         run: gh release upload "$TAG" dist/* --clobber
-      # A tag pushed by a workflow does not start other workflows, so the
-      # container workflow is started by hand for the new tag.
+      # A tag created with the workflow's own token does not start other
+      # workflows, so the container workflow is started by hand for the new tag.
+      # A tag created with RELEASE_PLEASE_TOKEN starts it already.
       - name: Publish the container image for the tag
+        if: env.HAS_RELEASE_TOKEN != 'true'
         run: gh workflow run container.yml --ref "$TAG"
