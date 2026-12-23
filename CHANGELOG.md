@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/zollo/artex-python/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* add the ARTEX070 resources: retests, WAFIR, clusters, attack paths and users ([#16](https://github.com/zollo/artex-python/issues/16)) ([0607a3d](https://github.com/zollo/artex-python/commit/0607a3d40a4085b9edf99281bc3dbd80208c13ef))
+
 ## [0.3.0](https://github.com/zollo/artex-python/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
