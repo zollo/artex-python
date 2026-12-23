@@ -24,7 +24,14 @@ from typing import Any
 
 from . import resources as res
 from ._version import __version__
-from .errors import APIError, ArtexConnectionError, ArtexError, RateLimitError, error_for_status
+from .errors import (
+    APIError,
+    ArtexConnectionError,
+    ArtexError,
+    RateLimitError,
+    UnsupportedOperationError,
+    error_for_status,
+)
 
 DEFAULT_URL = "http://127.0.0.1:8787"
 DEFAULT_TIMEOUT = 30.0
@@ -185,6 +192,15 @@ class ArtexClient:
         self.asset_intercept_rules = res.Collection(self, res.SPECS["asset-intercept-rules"])
         self.traffic_hooks = res.Collection(self, res.SPECS["traffic-hooks"])
         self.rewrite_rules = res.Collection(self, res.SPECS["rewrite-rules"])
+        # ---- ARTEX070 only; each raises UnsupportedOperationError on official ARTEX ----
+        self.retests = res.Retests(self, res.SPECS["retests"])
+        self.retest_batches = res.Collection(self, res.SPECS["retest-batches"])
+        self.wafir = res.Collection(self, res.SPECS["wafir"])
+        self.clusters = res.Collection(self, res.SPECS["clusters"])
+        self.attack_paths = res.Collection(self, res.SPECS["attack-paths"])
+        self.users = res.Users(self, res.SPECS["users"])
+        self.backups = res.Backups(self)
+        self.sso = res.SSO(self)
         self.settings = res.Settings(self)
         self.workspace = res.Workspace(self)
 
@@ -454,6 +470,23 @@ class ArtexClient:
     def stats(self, task: str | int | None = None) -> dict[str, Any]:
         """Dashboard counters, for the active task or for ``task``."""
         return self.request("GET", "/stats", params={"task": task})
+
+    def reporting_overview(self, days: int | None = None, bucket: str | None = None) -> dict[str, Any]:
+        """Findings and retests over time, per ``day``, ``week`` or ``month`` (ARTEX070)."""
+        self._artex070("reporting overview")
+        return self.request("GET", "/reporting/overview", params={"days": days, "bucket": bucket})
+
+    def token_rate(self) -> dict[str, Any]:
+        """The live LLM token burn rate (ARTEX070)."""
+        self._artex070("token rate")
+        return self.request("GET", "/tokens/rate")
+
+    def _artex070(self, what: str) -> None:
+        if self.flavor != res.ARTEX070:
+            raise UnsupportedOperationError(
+                f"{what} is only available on {res.FLAVOR_NAMES[res.ARTEX070]}; "
+                f"this server is {res.FLAVOR_NAMES[self.flavor]}"
+            )
 
     def set_active_task(self, task_id: str | int) -> Any:
         """Make ``task_id`` the active task."""

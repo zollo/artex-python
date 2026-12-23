@@ -507,6 +507,7 @@ def cmd_resources(client: ArtexClient, args: argparse.Namespace) -> Any:
             "parent": spec.parent or "",
             "operations": ",".join(spec.operations),
             "actions": ",".join(spec.actions),
+            "only": spec.only or "",
             "description": spec.help,
         }
         for spec in SPECS.values()
@@ -618,7 +619,8 @@ def _add_param_option(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_resource_parser(sub: argparse._SubParsersAction, spec: ResourceSpec) -> None:
-    parser = sub.add_parser(spec.name, help=spec.help, description=spec.help)
+    text = spec.help + (f" ({FLAVOR_NAMES[spec.only]} only)" if spec.only else "")
+    parser = sub.add_parser(spec.name, help=text, description=text)
     parser.set_defaults(func=cmd_resource, resource=spec.name)
     ops = parser.add_subparsers(dest="operation", required=True, metavar="OPERATION")
 
